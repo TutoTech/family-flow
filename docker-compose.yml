@@ -6,7 +6,7 @@
 
 services:
   app:
-    image: ghcr.io/tutotech/family-flow:main
+    image: ghcr.io/tutotech/family-flow:64fef9408297b31a2f39fbe63083dfbdf536ee23
     restart: unless-stopped
     ports:
       - "8080"
