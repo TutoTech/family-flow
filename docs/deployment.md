@@ -24,8 +24,8 @@ Le pipeline de déploiement et de sécurité de Stop-Repeat suit le standard ind
      (BuildKit secrets, Vite Sentry)
   2. Déployer : commit sur `production`
        │
-       ▼ (webhook/poll)
-[ Coolify (VPS Tutotech) ]
+       ▼ (webhook GitHub du dépôt, événement push)
+[ Coolify de server2 ]
   Mode : Docker Compose
   Branche : `production`
   Build : AUCUN (zéro CPU)
@@ -96,16 +96,29 @@ curl -s http://localhost:8080/version.json
 
 ---
 
-## 5. Configuration Coolify
+## 5. Hébergement et configuration Coolify
 
-Paramètres de l'application `stop-repeat` sur Coolify :
-- **Source** : GitHub (`TutoTech/family-flow`)
-- **Branche surveillée** : `production`
-- **Build Pack** : `Docker Compose`
-- **Docker Compose Location** : `/docker-compose.yml`
-- **Variables d'environnement / Secret** :
-  - `GHCR_PULL_TOKEN` : Jeton d'accès GitHub Packages en lecture (stocké dans Infisical `serveur-tutotech/prod/stop-repeat/GHCR_PULL_TOKEN`).
+Depuis le 2026-12-12, le frontend **et** le Supabase auto-hébergé tournent sur **server2** (VM Debian gérée par
+Coolify), et non plus sur le serveur Azure `server.tutotech.org`. Les noms de domaine et les clés JWT sont restés les
+mêmes : rien n'a changé pour les utilisateurs.
+
+Application `stop-repeat` (frontend) dans le Coolify de server2 :
+- **Source** : dépôt public `TutoTech/family-flow`, branche **`production`** (réécrite par `image.yml`, jamais à la main)
+- **Build Pack** : `Docker Compose`, fichier `/docker-compose.yml` de la branche `production`
+- **Image** : `ghcr.io/tutotech/family-flow:<sha>` ; le paquet GHCR est **public** (il ne contient que des valeurs
+  publiques : URL Supabase, clé anonyme, DSN Sentry), aucun jeton de lecture n'est nécessaire
+- **Déclenchement** : webhook GitHub du dépôt (événement `push`) vers le Coolify de server2, signé par un secret rangé
+  dans OpenBao ; l'adresse publique n'accepte que ce chemin, en `POST`
 - **Domaine** : `https://stop-repeat.tutotech.org`
+
+Service `stop-repeat-supabase` (backend) dans le même Coolify :
+- Supabase auto-hébergé en 13 conteneurs (PostgreSQL 15.8, Kong, GoTrue, PostgREST, Realtime, Storage, Edge Runtime…),
+  versions d'images figées ; API publique `https://supabase.tutotech.org`, Studio réservé au réseau privé
+- Les Edge Functions de `supabase/functions/` sont copiées dans le volume `functions` du service : une modification
+  d'Edge Function **n'est pas** déployée par `image.yml`, elle se recopie à la main sur le serveur
+- Tâches planifiées (`pg_cron`) : `daily-task-reset` (05:00 UTC), `task-reminders` (toutes les 15 min),
+  `cleanup-evidence-photos` (toutes les heures, en échec connu : issue #56)
+- Sauvegarde chiffrée chaque nuit (base, fichiers Storage, fonctions) et restauration testée
 
 ---
 
@@ -121,19 +134,24 @@ Le miroir privé `tutotech.org/family-flow` sur GitLab bénéficie des 50 000 mi
 
 ---
 
-## 7. Gestion des Secrets (Infisical)
+## 7. Gestion des Secrets
 
-Tous les secrets et variables d'environnement de production sont centralisés dans **Infisical** :
-- **Projet** : `serveur-tutotech`
-- **Environnement** : `prod`
-- **Dossier** : `/stop-repeat`
+**Construction de l'image (GitHub Actions)** : les valeurs `VITE_*` sont figées dans le JavaScript au moment de la
+construction ; elles sont publiques par nature (ne jamais y mettre un secret serveur).
 
-| Nom du Secret | Description |
-|---|---|
-| `VITE_SENTRY_DSN` | DSN Sentry pour la remontée d'erreurs |
-| `SENTRY_AUTH_TOKEN` | Jeton d'authentification Sentry (sourcemaps) |
-| `VITE_SUPABASE_URL` | URL de l'instance Supabase de production |
-| `VITE_SUPABASE_PROJECT_ID` | Identifiant du projet Supabase |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clé publique anonyme Supabase |
-| `GHCR_PULL_TOKEN` | Jeton de lecture GitHub Packages (registre GHCR) |
-| `NEW_RELIC_LICENSE_KEY` | Clé New Relic pour la télémétrie |
+| Réglage GitHub Actions | Type | Valeur attendue |
+|---|---|---|
+| `VITE_SUPABASE_URL` | variable | `https://supabase.tutotech.org` |
+| `VITE_SUPABASE_PROJECT_ID` | variable | `stop-repeat-selfhosted` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | secret | `ANON_KEY` du Supabase auto-hébergé |
+| `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT`, `SENTRY_ORG`, `SENTRY_PROJECT` | variables | Projet Sentry `tutotech/stop-repeat-family-flow` |
+| `SENTRY_AUTH_TOKEN` | secret | Jeton Sentry (envoi des sourcemaps) |
+
+> ⚠️ Si une variable `VITE_SUPABASE_*` manque, `vite.config.ts` retombe sur l'ancien backend Lovable, qui n'existe
+> plus (issue #53) : le site se construit mais ne fonctionne pas. C'est ce qui s'est produit du 2026-11-09 au
+> 2026-12-12.
+
+**Supabase (serveur)** : tous les secrets (clés JWT, mot de passe Postgres, clés de chiffrement, SMTP, Stripe, VAPID,
+Google OAuth) sont dans le coffre **OpenBao** de server2 ; Coolify ne garde que des références vers le coffre. Ne
+jamais faire tourner (« rotation ») les clés JWT sans plan : toutes les sessions et la clé intégrée au frontend
+seraient invalidées.
