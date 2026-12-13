@@ -117,7 +117,13 @@ Service `stop-repeat-supabase` (backend) dans le même Coolify :
 - Les Edge Functions de `supabase/functions/` sont copiées dans le volume `functions` du service : une modification
   d'Edge Function **n'est pas** déployée par `image.yml`, elle se recopie à la main sur le serveur
 - Tâches planifiées (`pg_cron`) : `daily-task-reset` (05:00 UTC), `task-reminders` (toutes les 15 min),
-  `cleanup-evidence-photos` (toutes les heures, en échec connu : issue #56)
+  `cleanup-evidence-photos` (toutes les heures : appelle l'Edge Function du même nom, qui supprime les photos
+  expirées par l'API Storage)
+- Appels de la base vers les Edge Functions (push à chaque notification, purge des photos) : fonction
+  `private.invoke_edge_function()`, qui lit dans **Vault** la clé `service_role_key` (obligatoire) et l'adresse
+  `edge_functions_url` (facultative, `http://kong:8000/functions/v1` par défaut). Ces secrets se créent une fois par
+  environnement avec `vault.create_secret(...)` (voir la migration `20261213120000_appels_edge_functions_par_vault.sql`) ;
+  sans eux, les appels sont ignorés avec un avertissement dans les journaux de Postgres
 - Sauvegarde chiffrée chaque nuit (base, fichiers Storage, fonctions) et restauration testée
 
 ---
