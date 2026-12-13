@@ -19,7 +19,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import MemberAvatar from "./MemberAvatar";
+import { AVATAR_BUCKET, avatarStoragePath, parseAvatar } from "@/lib/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Smile, Upload, Trash2 } from "lucide-react";
 
@@ -44,8 +45,6 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const isEmojiAvatar = profile?.avatar_url && !profile.avatar_url.startsWith("http");
-
   const handleSaveEmoji = async () => {
     if (!user?.id || !selectedEmoji) return;
     setSaving(true);
@@ -57,6 +56,10 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
     if (error) {
       toast.error(t("common.error"));
     } else {
+      // L'ancienne photo n'est plus référencée : on la retire du bucket.
+      if (parseAvatar(profile?.avatar_url).kind === "storage") {
+        await supabase.storage.from(AVATAR_BUCKET).remove([avatarStoragePath(user.id)]);
+      }
       toast.success(t("avatar.saved"));
       queryClient.invalidateQueries({ queryKey: ["family-members"] });
       // Force a page reload to update auth context profile
@@ -80,12 +83,13 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
     }
 
     setUploading(true);
-    const fileExt = file.name.split(".").pop();
-    const filePath = `avatars/${user.id}.${fileExt}`;
+    const filePath = avatarStoragePath(user.id);
 
+    // Bucket privé dédié ; on enregistre le chemin, signé à chaque affichage (issue #57) :
+    // une URL signée stockée en base expirait au bout de 7 jours.
     const { error: uploadError } = await supabase.storage
-      .from("task-evidence")
-      .upload(filePath, file, { upsert: true });
+      .from(AVATAR_BUCKET)
+      .upload(filePath, file, { upsert: true, contentType: file.type });
 
     if (uploadError) {
       toast.error(t("common.error"));
@@ -93,15 +97,9 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
       return;
     }
 
-    const { data: urlData } = await supabase.storage
-      .from("task-evidence")
-      .createSignedUrl(filePath, 60 * 60 * 24 * 7); // 7 days
-
-    const avatarUrl = urlData?.signedUrl || "";
-
     const { error: updateError } = await supabase
       .from("profiles")
-      .update({ avatar_url: avatarUrl })
+      .update({ avatar_url: filePath })
       .eq("user_id", user.id);
 
     if (updateError) {
@@ -125,15 +123,16 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
     if (error) {
       toast.error(t("common.error"));
     } else {
+      // Le fichier n'est plus référencé : on le retire, sans bloquer si la suppression échoue.
+      if (parseAvatar(profile?.avatar_url).kind === "storage") {
+        await supabase.storage.from(AVATAR_BUCKET).remove([avatarStoragePath(user.id)]);
+      }
       toast.success(t("avatar.removed"));
       queryClient.invalidateQueries({ queryKey: ["family-members"] });
       window.location.reload();
     }
     setSaving(false);
   };
-
-  const getInitials = (name: string) =>
-    name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -145,20 +144,12 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
 
         {/* Current avatar preview */}
         <div className="flex flex-col items-center gap-3 py-2">
-          <Avatar className="h-20 w-20 text-3xl">
-            {isEmojiAvatar ? (
-              <AvatarFallback className="text-3xl bg-primary/10">
-                {profile.avatar_url}
-              </AvatarFallback>
-            ) : (
-              <>
-                <AvatarImage src={profile?.avatar_url ?? undefined} />
-                <AvatarFallback className="text-lg bg-primary/10 text-primary">
-                  {profile?.name ? getInitials(profile.name) : "?"}
-                </AvatarFallback>
-              </>
-            )}
-          </Avatar>
+          <MemberAvatar
+            avatarUrl={profile?.avatar_url ?? null}
+            name={profile?.name ?? ""}
+            className="h-20 w-20 text-3xl"
+            textClass={parseAvatar(profile?.avatar_url).kind === "emoji" ? "text-3xl" : "text-lg"}
+          />
           {profile?.avatar_url && (
             <Button
               variant="ghost"

@@ -27,44 +27,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { ChevronDown, Shield, User, Users, ArrowLeft, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import AvatarEditorDialog from "./AvatarEditorDialog";
-
-import React from "react";
-
-interface MemberAvatarProps {
-  avatarUrl: string | null;
-  name: string;
-  className?: string;
-  textClass?: string;
-  roleClass?: string;
-}
-
-/** Composant d'avatar réutilisable, supporte les emojis et les images */
-const MemberAvatar = React.forwardRef<HTMLSpanElement, MemberAvatarProps>(
-  ({ avatarUrl, name, className = "h-8 w-8", textClass = "text-xs", roleClass = "" }, ref) => {
-    const isEmoji = avatarUrl && !avatarUrl.startsWith("http");
-    const getInitials = (n: string) => n.split(" ").map((p) => p[0]).join("").toUpperCase().slice(0, 2);
-    return (
-      <Avatar className={className} ref={ref}>
-        {isEmoji ? (
-          <AvatarFallback className={`${textClass} bg-primary/10`}>{avatarUrl}</AvatarFallback>
-        ) : (
-          <>
-            <AvatarImage src={avatarUrl ?? undefined} />
-            <AvatarFallback className={`${textClass} ${roleClass || "bg-primary/10 text-primary"}`}>
-              {getInitials(name)}
-            </AvatarFallback>
-          </>
-        )}
-      </Avatar>
-    );
-  }
-);
-MemberAvatar.displayName = "MemberAvatar";
+import MemberAvatar from "./MemberAvatar";
 
 export default function AccountSwitcher() {
   const { t } = useTranslation();
