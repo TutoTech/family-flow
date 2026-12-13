@@ -1,8 +1,8 @@
 -- Adhésion à un foyer : profiles.family_id ne change que par des fonctions serveur contrôlées ; un utilisateur
 -- rejoint un foyer par la RPC join_family_by_invite_code. Données fictives, annulées en fin de transaction.
--- Foyers A (…0a) et B (…0b) ; PA (…a1) dans A, PB (…b1) dans B ; sans foyer : enfants C1, C2, parents P3 (…d3), P4.
+-- Foyers A (…0a) et B (…0b) ; PA (…a1) dans A, PB (…b1) dans B ; sans foyer : enfants C1, C2, parents P3 (…d3), P4, P5 (…e5).
 begin;
-select plan(34);
+select plan(36);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'free'),
@@ -11,7 +11,7 @@ insert into public.families (id, name, invite_code, plan) values
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
-from (values ('a1', 'parent'), ('b1', 'parent'), ('c1', 'child'), ('c2', 'child'), ('d3', 'parent'), ('d4', 'parent')) u(k, r);
+from (values ('a1', 'parent'), ('b1', 'parent'), ('c1', 'child'), ('c2', 'child'), ('d3', 'parent'), ('d4', 'parent'), ('e5', 'parent')) u(k, r);
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id = '00000000-0000-4000-8000-0000000000a1';
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = '00000000-0000-4000-8000-0000000000b1';
 -- Une tâche dans B, pour que CA-05 ne soit pas vide par construction.
@@ -113,6 +113,17 @@ select throws_ok($$update public.profiles set user_id = '00000000-0000-4000-8000
 reset role;
 select results_eq($$select user_id from public.profiles where user_id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d3')$$,
   $$values ('00000000-0000-4000-8000-0000000000a1'::uuid)$$, 'CA-12 : profil de PA inchangé, aucun profil pour P3');
+
+-- Concurrence : une adhésion intercalée entre le contrôle sans verrou de create_family_and_join et son écriture
+-- (ordre reproduit de façon déterministe par un trigger de test sur families) n'est jamais écrasée.
+create function pg_temp.adhesion_intercalee() returns trigger language plpgsql as $f$
+begin perform public.join_family_by_invite_code('aaaa1111'); return new; end $f$;
+create trigger zz_adhesion_intercalee after insert on public.families for each row execute function pg_temp.adhesion_intercalee();
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5"}', true);
+select throws_ok($$select public.create_family_and_join('Foyer P5')$$, '42501', 'family_change_forbidden',
+  'CA-13 (concurrence) : create_family_and_join ne remplace pas une adhésion validée entre-temps');
+reset role;
+select is((select count(*) from public.families where name = 'Foyer P5'), 0::bigint, 'CA-13 (concurrence) : création annulée en entier');
 
 select * from finish();
 rollback;

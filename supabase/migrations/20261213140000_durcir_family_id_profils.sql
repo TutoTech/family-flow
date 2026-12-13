@@ -1,11 +1,12 @@
--- L'appartenance à un foyer (profiles.family_id) ne change plus que via des fonctions serveur contrôlées ;
--- un utilisateur rejoint un foyer par la RPC join_family_by_invite_code (code d'invitation).
--- Migration additive et idempotente : aucune donnée modifiée, aucun objet existant supprimé.
+-- profiles.family_id ne change plus que via des fonctions serveur contrôlées ; un utilisateur rejoint un foyer par la
+-- RPC join_family_by_invite_code. Migration additive et idempotente : aucune donnée modifiée, aucun objet supprimé.
 
 -- 1. Garde. SECURITY INVOKER volontaire : current_user vaut 'anon' / 'authenticated' pour une requête PostgREST
 -- directe, et le propriétaire à l'intérieur d'une fonction SECURITY DEFINER ; ces fonctions et service_role
 -- (Edge Functions) restent donc autorisés. auth.role() ne convient pas : le claim JWT ne change pas dans une
--- fonction SECURITY DEFINER.
+-- fonction SECURITY DEFINER. Pour tous les rôles, un profil rattaché ne passe jamais directement d'un foyer à
+-- un autre : une écriture fondée sur une lecture périmée (ex. create_family_and_join, qui contrôle sans verrou)
+-- échoue au lieu d'écraser une adhésion validée entre-temps (le trigger voit la ligne verrouillée à jour).
 CREATE OR REPLACE FUNCTION public.guard_profiles_family_id()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -13,9 +14,10 @@ SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  IF current_user IN ('anon', 'authenticated')
-     AND ((TG_OP = 'INSERT' AND NEW.family_id IS NOT NULL)
-       OR (TG_OP = 'UPDATE' AND NEW.family_id IS DISTINCT FROM OLD.family_id)) THEN
+  IF (TG_OP = 'UPDATE' AND OLD.family_id IS NOT NULL AND NEW.family_id IS NOT NULL AND NEW.family_id <> OLD.family_id)
+     OR (current_user IN ('anon', 'authenticated')
+       AND ((TG_OP = 'INSERT' AND NEW.family_id IS NOT NULL)
+         OR (TG_OP = 'UPDATE' AND NEW.family_id IS DISTINCT FROM OLD.family_id))) THEN
     RAISE EXCEPTION 'family_change_forbidden' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;

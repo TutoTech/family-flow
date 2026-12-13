@@ -1,7 +1,5 @@
--- Pile locale uniquement, jamais appliqué en production : données fictives pour vérifier à l'écran « Rejoindre
--- un foyer » (parent et enfant). Idempotent ; à appliquer en tant que postgres après `supabase db reset` :
--- psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/fixtures/adhesion_foyer_demo.sql
--- Le parent sans foyer (parent.demo@example.test) vient de supabase/seed.sql, même mot de passe.
+-- Pile locale uniquement, jamais appliqué en production : données fictives (parent sans foyer : seed.sql) pour
+-- « Rejoindre un foyer ». Idempotent ; en postgres après `supabase db reset` : psql "$DB_URL" -v ON_ERROR_STOP=1 -f <ce fichier>
 insert into public.families (id, name, invite_code, plan)
 values ('00000000-0000-4000-8000-0000000000b1', 'Foyer Démo B', 'demob001', 'family') on conflict do nothing;
 
