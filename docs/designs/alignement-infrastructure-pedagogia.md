@@ -19,7 +19,7 @@ L'infrastructure passe d'un déploiement artisanal et risqué sur la VM à un pi
 - Sauvegarder impérativement les minutes GitHub Actions (forfait Team TutoTech partagé).
 - Zéro compilation sur la VM Coolify.
 - Respecter les secrets Infisical et ne jamais stocker de jeton dans le dépôt.
-- Ne pas perturber l'accès Supabase : injecter impérativement `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` et `VITE_SUPABASE_PROJECT_ID` en build-args dans `image.yml` depuis les secrets/variables GitHub (alimentés via Infisical) pour éviter tout repli sur les valeurs de démonstration.
+- Ne pas perturber l'accès Supabase : injecter impérativement `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` en build-args dans `image.yml` depuis les secrets/variables GitHub (alimentés via Infisical). Depuis l'issue #53, il n'y a plus de valeur de repli : la construction échoue si l'une manque, et `VITE_SUPABASE_PROJECT_ID` n'est plus lue.
 
 ## Premises
 1. **Zéro build sur la VM Coolify** : l'image Docker de production doit être construite en amont et publiée sur un registre sécurisé (GHCR).
@@ -90,11 +90,11 @@ Image de conteneur privée publiée sur GitHub Container Registry (`ghcr.io/tuto
    - Créer `.gitlab-ci.yml` adapté pour SPA Vite/Nginx avec scans SAST, Secrets, Dépendances, Container Scanning (sur l'image GHCR avec creds), et DAST sur `https://stop-repeat.tutotech.org`.
 2. **Configuration Sentry et Supabase** :
    - Créer le projet `stop-repeat-frontend` dans l'organisation Sentry `tutotech` (`de.sentry.io`).
-   - Configurer les secrets GitHub (`SENTRY_AUTH_TOKEN`, `VITE_SUPABASE_PUBLISHABLE_KEY`) et variables de dépôt (`VITE_SENTRY_DSN`, `SENTRY_ORG=tutotech`, `SENTRY_PROJECT=stop-repeat-frontend`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`).
+   - Configurer les secrets GitHub (`SENTRY_AUTH_TOKEN`, `VITE_SUPABASE_PUBLISHABLE_KEY`) et variables de dépôt (`VITE_SENTRY_DSN`, `SENTRY_ORG=tutotech`, `SENTRY_PROJECT=stop-repeat-frontend`, `VITE_SUPABASE_URL` ; `VITE_SUPABASE_PROJECT_ID` n'est plus lue depuis l'issue #53).
 3. **Pipeline de déploiement zéro-build (`image.yml`)** :
    - Copier et adapter `.github/workflows/image.yml` depuis PedagogIA.
    - Générer un fichier `dist/version.json` (`{"version": "<commit-sha>", "built_at": "<iso-timestamp>"}`) lors du build Vite pour le healthcheck.
-   - Injecter les build-args Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`) et Sentry.
+   - Injecter les build-args Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) et Sentry.
    - Porter les scripts d'assistance : `compose_production.py`, `nettoyer_ghcr.py`, `deja_teste.py`.
    - Créer `docker-compose.yml` de référence dans `family-flow` pointant sur l'image GHCR pour la production.
 4. **Bascule Coolify** :

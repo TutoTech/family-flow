@@ -24,7 +24,7 @@ Ce plan met en œuvre l'architecture validée dans `docs/designs/alignement-infr
 ### Étape 2 : Configuration Sentry et Supabase pour la production
 - Créer le projet frontend `stop-repeat-frontend` dans l'organisation Sentry `tutotech` (`https://de.sentry.io`).
 - Configurer les variables et secrets GitHub :
-  - Variables de dépôt : `VITE_SENTRY_DSN`, `SENTRY_ORG=tutotech`, `SENTRY_PROJECT=stop-repeat-frontend`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`.
+  - Variables de dépôt : `VITE_SENTRY_DSN`, `SENTRY_ORG=tutotech`, `SENTRY_PROJECT=stop-repeat-frontend`, `VITE_SUPABASE_URL` (`VITE_SUPABASE_PROJECT_ID` n'est plus lue depuis l'issue #53).
   - Secrets de dépôt : `SENTRY_AUTH_TOKEN`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
 - Ajuster `Dockerfile` et `vite.config.ts` :
   - Vérifier que `dist/version.json` est généré lors du build Vite avec `{"version": "$COMMIT", "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}`.

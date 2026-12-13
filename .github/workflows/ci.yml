@@ -65,6 +65,10 @@ jobs:
         run: npm run build
         env:
           APP_VERSION: ${{ github.sha }}
+          # Valeurs factices : la CI vérifie seulement que le code se construit. vite.config.ts refuse une
+          # construction sans elles (issue #53) ; la vraie configuration n'est injectée que par image.yml.
+          VITE_SUPABASE_URL: https://supabase.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: cle-factice-ci
 
       - name: Valider la présence et le format de dist/version.json
         if: steps.deja_teste.outputs.skip != 'true'
