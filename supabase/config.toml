@@ -1,1 +1,5 @@
 project_id = "stop-repeat"
+
+[db]
+# Même version majeure que la production.
+major_version = 15
