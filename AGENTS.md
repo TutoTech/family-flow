@@ -84,5 +84,6 @@ Stop Repeat est utilisé au quotidien **sur smartphone** par les parents et les 
 * **Isolation par foyer (RLS Supabase) :** toute nouvelle table ou requête Supabase doit cloisonner strictement les données par foyer (`family_id`) et respecter le contrôle parental (code PIN sur changement de profil et impersonation).
 * **Traductions (`i18n`) :** ne pas coder en dur des libellés visibles si le composant utilise `useTranslation()` ; maintenir les clés de traduction cohérentes (français soigné).
 * **Migrations Supabase :** ne jamais modifier une migration déjà publiée dans `supabase/migrations/` ; toujours en ajouter une nouvelle horodatée.
+* **Seed de démonstration :** `supabase/seed.sql` est réservé à la pile locale de la CLI ; ne jamais l'exécuter avec psql dans le conteneur `db` de server2, où l'on n'applique que les fichiers de `supabase/migrations/`.
 * **Anti-contournement :** interdiction stricte d'`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `test.skip`, ou de suppression/affaiblissement d'un test existant sans accord explicite dans la spec.
 * **Branches & PR :** travailler sur `feat/<ticket-id>-<slug>` ou `fix/<ticket-id>-<slug>`, inclure `Closes <TICKET-ID>` dans la description de la PR, et ne jamais pousser directement sur `main` ou `production`.
