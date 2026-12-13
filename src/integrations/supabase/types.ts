@@ -847,6 +847,13 @@ export type Database = {
         }
         Returns: boolean
       }
+      join_family_by_invite_code: {
+        Args: { _code: string }
+        Returns: {
+          joined_family_id: string
+          joined_family_name: string
+        }[]
+      }
       lookup_family_by_invite_code: {
         Args: { _code: string }
         Returns: {
