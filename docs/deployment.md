@@ -118,7 +118,8 @@ Service `stop-repeat-supabase` (backend) dans le même Coolify :
   d'Edge Function **n'est pas** déployée par `image.yml`, elle se recopie à la main sur le serveur
 - Tâches planifiées (`pg_cron`) : `daily-task-reset` (05:00 UTC), `task-reminders` (toutes les 15 min),
   `cleanup-evidence-photos` (toutes les heures : appelle l'Edge Function du même nom, qui supprime les photos
-  expirées par l'API Storage)
+  expirées par l'API Storage, seulement si leur clé est rangée sous `<family_id>/<task_instance_id>/` de leur
+  propre tâche ; sinon seule la ligne est effacée)
 - Appels de la base vers les Edge Functions (push à chaque notification, purge des photos) : fonction
   `private.invoke_edge_function()`, qui lit dans **Vault** la clé `service_role_key` (obligatoire) et l'adresse
   `edge_functions_url` (facultative, `http://kong:8000/functions/v1` par défaut). Ces secrets se créent une fois par

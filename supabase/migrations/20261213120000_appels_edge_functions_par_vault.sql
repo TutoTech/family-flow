@@ -91,7 +91,10 @@ END;
 $$;
 
 -- #56 : les fichiers se suppriment par l'API Storage, donc par l'Edge Function cleanup-evidence-photos.
--- cron.schedule remplace la tâche du même nom si elle existe déjà.
+-- On retire d'abord toute tâche du même nom : elle a pu être créée par un autre rôle (Studio), et
+-- cron.schedule n'écrase que celles du rôle courant ; l'ancienne appellerait une fonction supprimée.
+SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'cleanup-evidence-photos';
+
 SELECT cron.schedule(
   'cleanup-evidence-photos',
   '0 * * * *',
@@ -100,3 +103,22 @@ SELECT cron.schedule(
 
 -- L'ancienne fonction ne peut pas fonctionner (suppression directe dans storage.objects refusée).
 DROP FUNCTION IF EXISTS public.cleanup_expired_evidence_photos();
+
+-- La purge supprime le fichier désigné par storage_key avec la clé service_role : une ligne ne doit donc
+-- pouvoir désigner qu'un fichier du dossier de sa propre tâche, <family_id>/<task_instance_id>/…, dans le
+-- foyer de l'utilisateur. Avant, seule la colonne uploaded_by_user_id était contrôlée.
+DROP POLICY IF EXISTS "Users can upload evidence" ON public.task_evidence_photos;
+CREATE POLICY "Users can upload evidence"
+ON public.task_evidence_photos FOR INSERT
+WITH CHECK (
+  task_evidence_photos.uploaded_by_user_id = auth.uid()
+  AND task_evidence_photos.storage_key NOT LIKE '%..%'
+  AND task_evidence_photos.storage_key NOT LIKE '%//%'
+  AND EXISTS (
+    SELECT 1
+    FROM public.task_instances ti
+    WHERE ti.id = task_evidence_photos.task_instance_id
+      AND ti.family_id = public.get_user_family_id(auth.uid())
+      AND task_evidence_photos.storage_key LIKE ti.family_id::text || '/' || ti.id::text || '/%'
+  )
+);
