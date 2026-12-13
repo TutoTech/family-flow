@@ -15,6 +15,16 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Seul le déclencheur de la base (clé service_role lue dans Vault) peut envoyer un push : avec la clé
+  // anonyme, n'importe qui pouvait viser n'importe quel utilisateur.
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey || req.headers.get("Authorization") !== `Bearer ${serviceRoleKey}`) {
+    return new Response(JSON.stringify({ error: "Accès refusé" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const { user_id, title, body, type, metadata } = await req.json();
 
@@ -34,8 +44,7 @@ serve(async (req) => {
 
     // Get device tokens for the user
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     const { data: tokens } = await supabase
       .from("device_tokens")
