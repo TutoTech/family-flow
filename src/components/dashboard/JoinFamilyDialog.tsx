@@ -8,7 +8,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
-import { classifyJoinFamilyError } from "@/lib/joinFamilyError";
+import { classifyJoinFamilyError, type JoinFamilyErrorKind } from "@/lib/joinFamilyError";
+
+// Titre et description du toast pour chaque refus de la RPC ; sans description, le message brut est affiché.
+const JOIN_ERROR_TOASTS: Record<JoinFamilyErrorKind, { title: string; desc?: string }> = {
+  invalidCode: { title: "family.invalidCode", desc: "family.invalidCodeDesc" },
+  alreadyInFamily: { title: "family.alreadyInFamily", desc: "family.alreadyInFamilyDesc" },
+  limitReached: { title: "payment.limitReached", desc: "payment.limitReachedDesc" },
+  generic: { title: "common.error" },
+};
 
 interface Props {
   open: boolean;
@@ -34,19 +42,8 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
 
       if (error) {
         const message = getErrorMessage(error);
-        switch (classifyJoinFamilyError(message)) {
-          case "invalidCode":
-            toast({ title: t("family.invalidCode"), description: t("family.invalidCodeDesc"), variant: "destructive" });
-            break;
-          case "alreadyInFamily":
-            toast({ title: t("family.alreadyInFamily"), description: t("family.alreadyInFamilyDesc"), variant: "destructive" });
-            break;
-          case "limitReached":
-            toast({ title: t("payment.limitReached"), description: t("payment.limitReachedDesc"), variant: "destructive" });
-            break;
-          default:
-            toast({ title: t("common.error"), description: message, variant: "destructive" });
-        }
+        const keys = JOIN_ERROR_TOASTS[classifyJoinFamilyError(message)];
+        toast({ title: t(keys.title), description: keys.desc ? t(keys.desc) : message, variant: "destructive" });
         return;
       }
 

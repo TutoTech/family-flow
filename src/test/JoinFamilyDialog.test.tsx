@@ -7,21 +7,10 @@ const { rpcMock, fromMock, toastMock } = vi.hoisted(() => ({
   toastMock: vi.fn(),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: rpcMock, from: fromMock },
-}));
-
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }),
-}));
-
-vi.mock("@/hooks/use-toast", () => ({
-  useToast: () => ({ toast: toastMock }),
-}));
-
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: rpcMock, from: fromMock } }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastMock }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 import JoinFamilyDialog from "@/components/dashboard/JoinFamilyDialog";
 
@@ -45,10 +34,7 @@ describe("JoinFamilyDialog", () => {
   });
 
   it("appelle la RPC d'adhésion sans mise à jour directe du profil", async () => {
-    rpcMock.mockResolvedValue({
-      data: [{ joined_family_id: "b-id", joined_family_name: "Foyer B" }],
-      error: null,
-    });
+    rpcMock.mockResolvedValue({ data: [{ joined_family_id: "b-id", joined_family_name: "Foyer B" }], error: null });
     const { onOpenChange, onJoined } = renderDialog();
 
     submit("  AbC123  ");
@@ -73,9 +59,7 @@ describe("JoinFamilyDialog", () => {
     submit("abc123");
 
     await waitFor(() =>
-      expect(toastMock).toHaveBeenCalledWith(
-        expect.objectContaining({ title: expectedTitle, variant: "destructive" }),
-      ),
+      expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: expectedTitle, variant: "destructive" })),
     );
     expect(onJoined).not.toHaveBeenCalled();
     expect(fromMock).not.toHaveBeenCalled();
