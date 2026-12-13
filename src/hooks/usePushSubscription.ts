@@ -22,6 +22,20 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
+/**
+ * Récupère la clé publique VAPID depuis l'Edge Function `push-vapid-key`.
+ * Passe par le client Supabase (donc par VITE_SUPABASE_URL) : reconstruire une adresse
+ * `<projet>.supabase.co` échouait toujours sur le Supabase auto-hébergé (issue #54).
+ */
+export async function fetchVapidPublicKey(): Promise<string | null> {
+  const { data, error } = await supabase.functions.invoke<{ publicKey?: string }>(
+    "push-vapid-key",
+    { method: "GET" }
+  );
+  if (error || !data?.publicKey) return null;
+  return data.publicKey;
+}
+
 export function usePushSubscription() {
   const { user } = useAuth();
 
@@ -33,13 +47,7 @@ export function usePushSubscription() {
       // Enregistrement du service worker dédié aux push
       const registration = await navigator.serviceWorker.register("/sw-push.js");
 
-      // Récupère la clé publique VAPID depuis la edge function
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const resp = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/push-vapid-key`
-      );
-      if (!resp.ok) return;
-      const { publicKey } = await resp.json();
+      const publicKey = await fetchVapidPublicKey();
       if (!publicKey) return;
 
       // Vérifie si un abonnement push existe déjà, sinon en crée un

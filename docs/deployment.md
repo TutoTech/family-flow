@@ -142,14 +142,14 @@ construction ; elles sont publiques par nature (ne jamais y mettre un secret ser
 | Réglage GitHub Actions | Type | Valeur attendue |
 |---|---|---|
 | `VITE_SUPABASE_URL` | variable | `https://supabase.tutotech.org` |
-| `VITE_SUPABASE_PROJECT_ID` | variable | `stop-repeat-selfhosted` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | secret | `ANON_KEY` du Supabase auto-hébergé |
 | `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT`, `SENTRY_ORG`, `SENTRY_PROJECT` | variables | Projet Sentry `tutotech/stop-repeat-family-flow` |
 | `SENTRY_AUTH_TOKEN` | secret | Jeton Sentry (envoi des sourcemaps) |
 
-> ⚠️ Si une variable `VITE_SUPABASE_*` manque, `vite.config.ts` retombe sur l'ancien backend Lovable, qui n'existe
-> plus (issue #53) : le site se construit mais ne fonctionne pas. C'est ce qui s'est produit du 2026-11-09 au
-> 2026-12-12.
+> ⚠️ Plus aucune valeur de repli (issue #53) : si `VITE_SUPABASE_URL` ou `VITE_SUPABASE_PUBLISHABLE_KEY` manque,
+> `vite build` échoue, et `image.yml` refuse en plus une URL en `*.supabase.co` (ancien backend Lovable). Du
+> 2026-11-09 au 2026-12-12, des replis vers ce backend disparu avaient produit un site construit mais inutilisable.
+> La variable `VITE_SUPABASE_PROJECT_ID` n'est plus lue et peut être supprimée de GitHub.
 
 **Supabase (serveur)** : tous les secrets (clés JWT, mot de passe Postgres, clés de chiffrement, SMTP, Stripe, VAPID,
 Google OAuth) sont dans le coffre **OpenBao** de server2 ; Coolify ne garde que des références vers le coffre. Ne

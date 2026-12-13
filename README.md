@@ -871,9 +871,10 @@ Créez un fichier `.env` à la racine du projet (ou `.env.production` pour la pr
 ```env
 VITE_SUPABASE_URL=https://VOTRE_PROJET.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...votre_anon_key
-VITE_SUPABASE_PROJECT_ID=VOTRE_PROJECT_REF
 ```
 
+> Si l'une de ces deux variables manque, `npm run dev` et `npm run build` s'arrêtent avec un message qui la nomme.
+>
 > **⚠️ Ne committez JAMAIS** ce fichier sur GitHub. Ajoutez `.env` à votre `.gitignore`. Sur Azure Static Web Apps, vous configurerez ces variables dans les **Application Settings**.
 
 ---
@@ -1010,7 +1011,6 @@ Les variables d'environnement (secrets) ne doivent **jamais** être dans le code
 |---|---|
 | `VITE_SUPABASE_URL` | `https://VOTRE_PROJET.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Votre clé `anon` Supabase |
-| `VITE_SUPABASE_PROJECT_ID` | Votre Project Ref Supabase |
 
 #### Via Azure CLI :
 
@@ -1020,8 +1020,7 @@ az staticwebapp appsettings set \
   --resource-group rg-stop-repeat \
   --setting-names \
     VITE_SUPABASE_URL=https://VOTRE_PROJET.supabase.co \
-    VITE_SUPABASE_PUBLISHABLE_KEY=votre_anon_key \
-    VITE_SUPABASE_PROJECT_ID=votre_project_ref
+    VITE_SUPABASE_PUBLISHABLE_KEY=votre_anon_key
 ```
 
 > **⚠️ Important pour Vite** : Les variables `VITE_*` sont injectées **au build time** et non au runtime. Cela signifie que le workflow GitHub Actions doit avoir accès à ces variables lors du build. Modifiez le fichier `.github/workflows/azure-static-web-apps-*.yml` généré pour ajouter les variables d'environnement :
@@ -1036,7 +1035,6 @@ az staticwebapp appsettings set \
 >   env:
 >     VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
 >     VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
->     VITE_SUPABASE_PROJECT_ID: ${{ secrets.VITE_SUPABASE_PROJECT_ID }}
 > ```
 >
 > Et ajoutez ces secrets dans **GitHub → Settings → Secrets and variables → Actions**.

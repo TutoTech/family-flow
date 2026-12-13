@@ -102,6 +102,27 @@ jobs:
           [ -n "$DSN" ] || echo "::warning::Variable VITE_SENTRY_DSN absente : aucune erreur ne remontera dans Sentry."
           [ -n "$JETON" ] || echo "::warning::Secret SENTRY_AUTH_TOKEN absent : les sourcemaps ne seront pas envoyées à Sentry."
 
+      # Une image sans backend valide se construirait sans erreur : on l'arrête ici (issue #53).
+      - name: Vérifier les réglages Supabase
+        if: steps.existe.outputs.existe == 'non'
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          CLE: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$URL" ] || { echo "::error::Variable VITE_SUPABASE_URL absente."; exit 1; }
+          [ -n "$CLE" ] || { echo "::error::Secret VITE_SUPABASE_PUBLISHABLE_KEY absent."; exit 1; }
+          case "$URL" in
+            https://*) ;;
+            *) echo "::error::VITE_SUPABASE_URL doit commencer par https:// ($URL)."; exit 1 ;;
+          esac
+          case "$URL" in
+            *.supabase.co|*.supabase.co/*)
+              echo "::error::VITE_SUPABASE_URL vise Supabase Cloud ($URL) : la production utilise le Supabase auto-hébergé."
+              exit 1 ;;
+          esac
+          echo "Backend Supabase : $URL"
+
       - uses: actions/checkout@v4
         if: steps.existe.outputs.existe == 'non'
         with:
@@ -132,7 +153,6 @@ jobs:
             SENTRY_ORG=${{ vars.SENTRY_ORG || 'tutotech' }}
             SENTRY_PROJECT=${{ vars.SENTRY_PROJECT || 'stop-repeat-family-flow' }}
             VITE_SUPABASE_URL=${{ vars.VITE_SUPABASE_URL }}
-            VITE_SUPABASE_PROJECT_ID=${{ vars.VITE_SUPABASE_PROJECT_ID }}
             VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           secrets: |
             sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
