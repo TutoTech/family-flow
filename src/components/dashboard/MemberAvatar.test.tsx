@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const createSignedUrl = vi.fn();
@@ -43,5 +43,20 @@ describe("MemberAvatar", () => {
     afficher("uuid-lea/avatar");
     await waitFor(() => expect(createSignedUrl).toHaveBeenCalled());
     expect(screen.getByText("LM")).toBeInTheDocument();
+  });
+
+  it("renouvelle l'URL signée avant son expiration sans démonter le composant", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://exemple/signe" }, error: null });
+      afficher("uuid-lea/avatar");
+      await waitFor(() => expect(createSignedUrl).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(56 * 60 * 1000);
+      });
+      await waitFor(() => expect(createSignedUrl).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

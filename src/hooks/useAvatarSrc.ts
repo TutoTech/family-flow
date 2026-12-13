@@ -15,6 +15,10 @@ export function useAvatarSrc(value: string | null | undefined) {
     queryKey: ["avatar-signed-url", path],
     enabled: path !== null,
     staleTime: (AVATAR_SIGNED_URL_SECONDS - 5 * 60) * 1000,
+    // staleTime seul ne relance rien : un avatar resté affiché garderait une URL expirée.
+    // On la renouvelle donc 5 min avant son expiration, même onglet en arrière-plan.
+    refetchInterval: (AVATAR_SIGNED_URL_SECONDS - 5 * 60) * 1000,
+    refetchIntervalInBackground: true,
     gcTime: AVATAR_SIGNED_URL_SECONDS * 1000,
     retry: false,
     queryFn: async () => {

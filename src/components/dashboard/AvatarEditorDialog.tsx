@@ -45,9 +45,25 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
+  /**
+   * Retire la photo actuelle du bucket AVANT de changer le profil. Dans l'ordre inverse, un échec de
+   * Storage laisserait une photo privée que plus rien ne référence ni ne permet de supprimer. Ici, un
+   * échec arrête l'opération et l'utilisateur peut réessayer ; un fichier déjà absent n'est pas une erreur.
+   */
+  const removeStoredPhoto = async (userId: string): Promise<boolean> => {
+    if (parseAvatar(profile?.avatar_url).kind !== "storage") return true;
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove([avatarStoragePath(userId)]);
+    return !error;
+  };
+
   const handleSaveEmoji = async () => {
     if (!user?.id || !selectedEmoji) return;
     setSaving(true);
+    if (!(await removeStoredPhoto(user.id))) {
+      toast.error(t("common.error"));
+      setSaving(false);
+      return;
+    }
     const { error } = await supabase
       .from("profiles")
       .update({ avatar_url: selectedEmoji })
@@ -56,10 +72,6 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
     if (error) {
       toast.error(t("common.error"));
     } else {
-      // L'ancienne photo n'est plus référencée : on la retire du bucket.
-      if (parseAvatar(profile?.avatar_url).kind === "storage") {
-        await supabase.storage.from(AVATAR_BUCKET).remove([avatarStoragePath(user.id)]);
-      }
       toast.success(t("avatar.saved"));
       queryClient.invalidateQueries({ queryKey: ["family-members"] });
       // Force a page reload to update auth context profile
@@ -115,6 +127,11 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
   const handleRemoveAvatar = async () => {
     if (!user?.id) return;
     setSaving(true);
+    if (!(await removeStoredPhoto(user.id))) {
+      toast.error(t("common.error"));
+      setSaving(false);
+      return;
+    }
     const { error } = await supabase
       .from("profiles")
       .update({ avatar_url: null })
@@ -123,10 +140,6 @@ export default function AvatarEditorDialog({ open, onOpenChange }: Props) {
     if (error) {
       toast.error(t("common.error"));
     } else {
-      // Le fichier n'est plus référencé : on le retire, sans bloquer si la suppression échoue.
-      if (parseAvatar(profile?.avatar_url).kind === "storage") {
-        await supabase.storage.from(AVATAR_BUCKET).remove([avatarStoragePath(user.id)]);
-      }
       toast.success(t("avatar.removed"));
       queryClient.invalidateQueries({ queryKey: ["family-members"] });
       window.location.reload();
