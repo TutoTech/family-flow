@@ -264,6 +264,8 @@
     "invalidCodeDesc": "No household found with this code.",
     "welcomeJoined": "Welcome!",
     "joinedDesc": "You have joined \"{{name}}\".",
+    "alreadyInFamily": "You already belong to a household",
+    "alreadyInFamilyDesc": "Your account is already linked to a household.",
     "childNameTaken": "A child with this name already exists in this household.",
     "resetChildPassword": "Reset password",
     "resetChildPasswordTitle": "Reset password",

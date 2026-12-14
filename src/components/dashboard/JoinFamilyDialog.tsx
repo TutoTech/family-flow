@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
+import { classifyJoinFamilyError, type JoinFamilyErrorKind } from "@/lib/joinFamilyError";
+
+// Titre et description du toast pour chaque refus de la RPC ; sans description, le message brut est affiché.
+const JOIN_ERROR_TOASTS: Record<JoinFamilyErrorKind, { title: string; desc?: string }> = {
+  invalidCode: { title: "family.invalidCode", desc: "family.invalidCodeDesc" },
+  alreadyInFamily: { title: "family.alreadyInFamily", desc: "family.alreadyInFamilyDesc" },
+  limitReached: { title: "payment.limitReached", desc: "payment.limitReachedDesc" },
+  generic: { title: "common.error" },
+};
 
 interface Props {
   open: boolean;
@@ -19,67 +28,36 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const { user, role } = useAuth();
+  // Verrou synchrone : l'état `loading` n'est visible qu'au rendu suivant, alors qu'un second Entrée peut arriver avant.
+  const envoiEnCours = useRef(false);
+  const { user } = useAuth();
   const { toast } = useToast();
 
   const handleJoin = async () => {
-    if (!code.trim() || !user) return;
+    if (!code.trim() || !user || envoiEnCours.current) return;
+    envoiEnCours.current = true;
     setLoading(true);
     try {
-      const { data: families, error: findError } = await supabase
-        .rpc("lookup_family_by_invite_code", { _code: code.trim().toLowerCase() });
+      // L'adhésion (code, compte sans foyer, quotas du plan) est vérifiée côté serveur par la RPC.
+      const { data, error } = await supabase.rpc("join_family_by_invite_code", {
+        _code: code.trim().toLowerCase(),
+      });
 
-      const family = families?.[0];
-      if (findError || !family) {
-        toast({ title: t("family.invalidCode"), description: t("family.invalidCodeDesc"), variant: "destructive" });
+      if (error) {
+        const message = getErrorMessage(error);
+        const keys = JOIN_ERROR_TOASTS[classifyJoinFamilyError(message)];
+        toast({ title: t(keys.title), description: keys.desc ? t(keys.desc) : message, variant: "destructive" });
         return;
       }
 
-      const familyPlan = family.plan || "free";
-      const maxParents = familyPlan === "family" ? 2 : 1;
-      const maxChildren = familyPlan === "family" ? 99 : 1;
-
-      // Count existing members by role
-      const { data: members } = await supabase
-        .from("profiles")
-        .select("user_id")
-        .eq("family_id", family.id);
-
-      if (members) {
-        // Get roles for all members
-        const userIds = members.map((m) => m.user_id);
-        const { data: roles } = await supabase
-          .from("user_roles")
-          .select("user_id, role")
-          .in("user_id", userIds);
-
-        const parentCount = roles?.filter((r) => r.role === "parent").length || 0;
-        const childCount = roles?.filter((r) => r.role === "child").length || 0;
-
-        if (role === "parent" && parentCount >= maxParents) {
-          toast({ title: t("payment.limitReached"), description: t("payment.limitReachedDesc"), variant: "destructive" });
-          return;
-        }
-        if (role === "child" && childCount >= maxChildren) {
-          toast({ title: t("payment.limitReached"), description: t("payment.limitReachedDesc"), variant: "destructive" });
-          return;
-        }
-      }
-
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ family_id: family.id })
-        .eq("user_id", user.id);
-
-      if (profileError) throw profileError;
-
-      toast({ title: t("family.welcomeJoined"), description: t("family.joinedDesc", { name: family.name }) });
+      toast({ title: t("family.welcomeJoined"), description: t("family.joinedDesc", { name: data?.[0]?.joined_family_name ?? "" }) });
       setCode("");
       onOpenChange(false);
       onJoined();
     } catch (err) {
       toast({ title: t("common.error"), description: getErrorMessage(err), variant: "destructive" });
     } finally {
+      envoiEnCours.current = false;
       setLoading(false);
     }
   };
@@ -105,8 +83,9 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-          <Button onClick={handleJoin} disabled={!code.trim() || loading}>
+          {/* min-h-11 : zones tactiles d'au moins 44 px sur mobile. */}
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+          <Button className="min-h-11" onClick={handleJoin} disabled={!code.trim() || loading}>
             {loading ? t("family.searching") : t("family.join")}
           </Button>
         </DialogFooter>
