@@ -5,7 +5,9 @@
 # Usage : bash supabase/scripts/test_concurrence_derniere_place.sh   (sortie TAP, code 0 si tout passe)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-unset DB_URL
+# Aucune connexion fournie par l'appelant : ni DB_URL, ni variables libpq qui pourraient rediriger psql
+# (hôte, adresse, port, fichier de service).
+unset DB_URL PGHOST PGHOSTADDR PGPORT PGSERVICE PGSERVICEFILE PGSYSCONFDIR
 
 # 1. Statut de la pile, puis validation de l'hôte : rien n'est lancé ni écrit avant.
 if ! statut="$(supabase status -o json 2>/dev/null)"; then

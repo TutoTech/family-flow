@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -28,11 +28,14 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  // Verrou synchrone : l'état `loading` n'est visible qu'au rendu suivant, alors qu'un second Entrée peut arriver avant.
+  const envoiEnCours = useRef(false);
   const { user } = useAuth();
   const { toast } = useToast();
 
   const handleJoin = async () => {
-    if (!code.trim() || !user) return;
+    if (!code.trim() || !user || envoiEnCours.current) return;
+    envoiEnCours.current = true;
     setLoading(true);
     try {
       // L'adhésion (code, compte sans foyer, quotas du plan) est vérifiée côté serveur par la RPC.
@@ -54,6 +57,7 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
     } catch (err) {
       toast({ title: t("common.error"), description: getErrorMessage(err), variant: "destructive" });
     } finally {
+      envoiEnCours.current = false;
       setLoading(false);
     }
   };

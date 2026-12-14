@@ -2,7 +2,9 @@
 """Extrait l'URL de la pile Supabase locale depuis `supabase status -o json` et refuse tout hôte non local.
 
 Garde-fou du harnais de concurrence : l'hôte est comparé par égalité sur l'autorité analysée par
-urllib.parse.urlsplit, jamais par recherche de sous-chaîne. Les messages d'erreur ne reprennent jamais l'URL.
+urllib.parse.urlsplit, jamais par recherche de sous-chaîne. Toute query ou fragment est refusé : libpq y accepte
+des paramètres (hostaddr, host, service…) qui dirigeraient la connexion hors de l'hôte validé. Les messages
+d'erreur ne reprennent jamais l'URL.
 Usage : supabase status -o json | python3 -I supabase/scripts/verifier_hote_local.py
 """
 import json
@@ -24,6 +26,10 @@ def extraire_url_locale(statut_json: str) -> str:
     if not isinstance(url, str):
         raise ValueError("champ DB_URL absent ou non textuel")
     parts = urllib.parse.urlsplit(url)
+    if parts.query or parts.fragment or "?" in url or "#" in url:
+        raise ValueError("paramètres de connexion en query ou fragment refusés")
+    if "," in parts.netloc:
+        raise ValueError("URI multi-hôtes refusée")
     if parts.scheme not in SCHEMAS:
         raise ValueError("schéma non pris en charge")
     if parts.hostname not in HOTES_LOCAUX:

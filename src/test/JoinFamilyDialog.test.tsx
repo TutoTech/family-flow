@@ -34,6 +34,21 @@ describe("JoinFamilyDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("n'envoie qu'une requête si Entrée est pressée deux fois pendant le chargement", async () => {
+    let terminer: (valeur: { data: { joined_family_id: string; joined_family_name: string }[]; error: null }) => void = () => {};
+    rpcMock.mockReturnValue(new Promise((resolve) => { terminer = resolve; }));
+    const onJoined = vi.fn();
+    render(<JoinFamilyDialog open onOpenChange={vi.fn()} onJoined={onJoined} />);
+    const champ = screen.getByLabelText("family.inviteCode");
+    fireEvent.change(champ, { target: { value: "abc123" } });
+    fireEvent.keyDown(champ, { key: "Enter" });
+    fireEvent.keyDown(champ, { key: "Enter" });
+    terminer({ data: [{ joined_family_id: "b-id", joined_family_name: "Foyer B" }], error: null });
+    await waitFor(() => expect(onJoined).toHaveBeenCalledTimes(1));
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
+  });
+
   it.each([
     ["invalid_invite_code", "family.invalidCode"],
     ["already_in_family", "family.alreadyInFamily"],
