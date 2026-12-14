@@ -35,8 +35,11 @@ CREATE TRIGGER aa_guard_profiles_family_id
 ALTER POLICY "Users can update their own profile" ON public.profiles
   USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
--- 3. Adhésion par code d'invitation. statement_timeout étendu : le semis des tâches d'exemple peut être lent
--- (même raison que attach_child_to_family).
+-- 3. Toute fonction qui affecte profiles.family_id à un foyer existant verrouille d'abord la ligne du foyer, puis
+-- le profil : les contrôles de quota (triggers existants) sont ainsi sérialisés entre tous les chemins, dans un
+-- ordre unique qui évite les interblocages. statement_timeout étendu : le semis des tâches d'exemple peut être lent.
+
+-- 3a. Adhésion par code d'invitation.
 CREATE OR REPLACE FUNCTION public.join_family_by_invite_code(_code text)
 RETURNS TABLE (joined_family_id uuid, joined_family_name text)
 LANGUAGE plpgsql
@@ -80,3 +83,28 @@ $$;
 
 REVOKE ALL ON FUNCTION public.join_family_by_invite_code(text) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.join_family_by_invite_code(text) TO authenticated;
+
+-- 3b. Rattachement d'un enfant par le serveur (Edge Function create-child-account) : même signature et mêmes
+-- droits qu'avant, avec le même ordre de verrouillage que l'adhésion par code.
+CREATE OR REPLACE FUNCTION public.attach_child_to_family(_user_id uuid, _family_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET statement_timeout TO '60s'
+AS $$
+BEGIN
+  PERFORM 1 FROM public.families f WHERE f.id = _family_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'family_not_found';
+  END IF;
+  PERFORM 1 FROM public.profiles p WHERE p.user_id = _user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'profile_not_found';
+  END IF;
+  UPDATE public.profiles p SET family_id = _family_id WHERE p.user_id = _user_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.attach_child_to_family(uuid, uuid) FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.attach_child_to_family(uuid, uuid) TO service_role;

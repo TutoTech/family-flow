@@ -2,7 +2,7 @@
 -- rejoint un foyer par la RPC join_family_by_invite_code. Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) dans A, PB (…b1) dans B ; sans foyer : enfants C1, C2, parents P3 (…d3), P4, P5 (…e5).
 begin;
-select plan(36);
+select plan(40);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'free'),
@@ -113,6 +113,19 @@ select throws_ok($$update public.profiles set user_id = '00000000-0000-4000-8000
 reset role;
 select results_eq($$select user_id from public.profiles where user_id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d3')$$,
   $$values ('00000000-0000-4000-8000-0000000000a1'::uuid)$$, 'CA-12 : profil de PA inchangé, aucun profil pour P3');
+
+-- CA-22 : attach_child_to_family garde ses droits et signale un foyer ou un profil inconnu.
+select ok((select prosecdef and exists (select 1 from unnest(proconfig) c where c like 'search_path=%')
+  from pg_proc where oid = 'public.attach_child_to_family(uuid, uuid)'::regprocedure), 'CA-22 : SECURITY DEFINER, search_path figé');
+select ok(not has_function_privilege('anon', 'public.attach_child_to_family(uuid, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.attach_child_to_family(uuid, uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.attach_child_to_family(uuid, uuid)', 'execute'), 'CA-22 : EXECUTE réservé à service_role');
+set local role service_role;
+select throws_ok($$select public.attach_child_to_family('00000000-0000-4000-8000-0000000000e5', 'f0000000-0000-4000-8000-0000000000ff')$$,
+  'P0001', 'family_not_found', 'CA-22 : foyer inconnu signalé');
+select throws_ok($$select public.attach_child_to_family('f0000000-0000-4000-8000-0000000000ff', 'a0000000-0000-4000-8000-00000000000a')$$,
+  'P0001', 'profile_not_found', 'CA-22 : profil inconnu signalé');
+reset role;
 
 -- Concurrence : une adhésion intercalée entre le contrôle sans verrou de create_family_and_join et son écriture
 -- (ordre reproduit de façon déterministe par un trigger de test sur families) n'est jamais écrasée.
