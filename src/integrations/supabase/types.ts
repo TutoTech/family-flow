@@ -354,7 +354,7 @@ export type Database = {
           custom_title: string | null
           family_id: string
           id: string
-          logged_by_parent_id: string
+          logged_by_parent_id: string | null
           points_amount: number | null
           rule_id: string | null
           wallet_amount: number | null
@@ -366,7 +366,7 @@ export type Database = {
           custom_title?: string | null
           family_id: string
           id?: string
-          logged_by_parent_id: string
+          logged_by_parent_id?: string | null
           points_amount?: number | null
           rule_id?: string | null
           wallet_amount?: number | null
@@ -378,7 +378,7 @@ export type Database = {
           custom_title?: string | null
           family_id?: string
           id?: string
-          logged_by_parent_id?: string
+          logged_by_parent_id?: string | null
           points_amount?: number | null
           rule_id?: string | null
           wallet_amount?: number | null
@@ -612,7 +612,7 @@ export type Database = {
           storage_key: string
           task_instance_id: string
           uploaded_at: string
-          uploaded_by_user_id: string
+          uploaded_by_user_id: string | null
         }
         Insert: {
           deleted_at?: string | null
@@ -622,7 +622,7 @@ export type Database = {
           storage_key: string
           task_instance_id: string
           uploaded_at?: string
-          uploaded_by_user_id: string
+          uploaded_by_user_id?: string | null
         }
         Update: {
           deleted_at?: string | null
@@ -632,7 +632,7 @@ export type Database = {
           storage_key?: string
           task_instance_id?: string
           uploaded_at?: string
-          uploaded_by_user_id?: string
+          uploaded_by_user_id?: string | null
         }
         Relationships: [
           {
@@ -646,7 +646,7 @@ export type Database = {
       }
       task_instances: {
         Row: {
-          assigned_to_user_id: string
+          assigned_to_user_id: string | null
           completed_at: string | null
           created_at: string
           display_order: number
@@ -661,7 +661,7 @@ export type Database = {
           validated_by_user_id: string | null
         }
         Insert: {
-          assigned_to_user_id: string
+          assigned_to_user_id?: string | null
           completed_at?: string | null
           created_at?: string
           display_order?: number
@@ -676,7 +676,7 @@ export type Database = {
           validated_by_user_id?: string | null
         }
         Update: {
-          assigned_to_user_id?: string
+          assigned_to_user_id?: string | null
           completed_at?: string | null
           created_at?: string
           display_order?: number
@@ -709,12 +709,12 @@ export type Database = {
       }
       task_templates: {
         Row: {
-          assigned_to_user_id: string
+          assigned_to_user_id: string | null
           auto_validate_after_midnight: boolean | null
           bg_color: string | null
           child_bg_color: string | null
           created_at: string
-          created_by_user_id: string
+          created_by_user_id: string | null
           description: string | null
           disabled_during_vacation: boolean
           display_order: number
@@ -735,12 +735,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          assigned_to_user_id: string
+          assigned_to_user_id?: string | null
           auto_validate_after_midnight?: boolean | null
           bg_color?: string | null
           child_bg_color?: string | null
           created_at?: string
-          created_by_user_id: string
+          created_by_user_id?: string | null
           description?: string | null
           disabled_during_vacation?: boolean
           display_order?: number
@@ -761,12 +761,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          assigned_to_user_id?: string
+          assigned_to_user_id?: string | null
           auto_validate_after_midnight?: boolean | null
           bg_color?: string | null
           child_bg_color?: string | null
           created_at?: string
-          created_by_user_id?: string
+          created_by_user_id?: string | null
           description?: string | null
           disabled_during_vacation?: boolean
           display_order?: number

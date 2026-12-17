@@ -47,11 +47,12 @@ export function useTodayTasks() {
 
       if (error) throw error;
       
+      // Une tâche dont l'assigné a supprimé son compte est conservée en historique, mais n'est plus actionnable.
       // Tri côté client : d'abord par task_instance.display_order,
       // puis par task_template.display_order, et enfin par heure d'échéance (due_at).
       // Comme la colonne display_order de task_stances vaut 0 par défaut, les éléments non ordonnés
       // manuellement garderont leur ordre de template. S'ils sont réorganisés (0, 1, 2...), cela primera.
-      const sortedData = [...(data || [])].sort((a, b) => {
+      const sortedData = (data || []).filter((tache) => tache.assigned_to_user_id !== null).sort((a, b) => {
         const instOrderA = a.display_order ?? 0;
         const instOrderB = b.display_order ?? 0;
 

@@ -58,7 +58,7 @@ export default function EditTaskDialog({ open, onOpenChange, template }: Props) 
       setPoints(String(template.points_reward));
       setDueTime(template.due_time);
       setRecurrence(template.recurrence_type);
-      setAssignedTo(template.assigned_to_user_id);
+      setAssignedTo(template.assigned_to_user_id ?? "");
       setRequiresPhoto(template.requires_photo);
       setOverduePenaltyEnabled(template.overdue_penalty_enabled);
       setOverduePenaltyPoints(String(template.overdue_penalty_points || 5));

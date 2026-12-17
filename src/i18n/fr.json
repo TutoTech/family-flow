@@ -585,6 +585,12 @@
     "deleteAccountConfirmButton": "Oui, supprimer mon compte",
     "deleteAccountSuccess": "Votre compte a été supprimé avec succès.",
     "deleteAccountError": "Erreur lors de la suppression du compte",
+    "deleteAccountErrors": {
+      "unauthorized": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+      "parentOnly": "Seul un compte parent peut supprimer son compte.",
+      "deleteFailed": "Votre compte n'a pas pu être supprimé et rien n'a été modifié. Réessayez dans un instant.",
+      "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez."
+    },
     "typeConfirm": "Tapez SUPPRIMER pour confirmer",
     "confirmWord": "SUPPRIMER"
   },

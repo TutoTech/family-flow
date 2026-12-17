@@ -57,6 +57,8 @@ serve(async (req) => {
         .eq("family_id", fs.family_id)
         .eq("scheduled_for_date", today)
         .eq("status", "pending")
+        // Assigné supprimé : rien à rappeler.
+        .not("assigned_to_user_id", "is", null)
         .gte("due_at", now.toISOString())
         .lte("due_at", windowEnd.toISOString());
 
