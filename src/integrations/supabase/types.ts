@@ -643,7 +643,7 @@ export type Database = {
       }
       task_instances: {
         Row: {
-          assigned_to_user_id: string
+          assigned_to_user_id: string | null
           completed_at: string | null
           created_at: string
           display_order: number
@@ -658,7 +658,7 @@ export type Database = {
           validated_by_user_id: string | null
         }
         Insert: {
-          assigned_to_user_id: string
+          assigned_to_user_id?: string | null
           completed_at?: string | null
           created_at?: string
           display_order?: number
@@ -673,7 +673,7 @@ export type Database = {
           validated_by_user_id?: string | null
         }
         Update: {
-          assigned_to_user_id?: string
+          assigned_to_user_id?: string | null
           completed_at?: string | null
           created_at?: string
           display_order?: number
@@ -706,7 +706,7 @@ export type Database = {
       }
       task_templates: {
         Row: {
-          assigned_to_user_id: string
+          assigned_to_user_id: string | null
           auto_validate_after_midnight: boolean | null
           bg_color: string | null
           child_bg_color: string | null
@@ -732,7 +732,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          assigned_to_user_id: string
+          assigned_to_user_id?: string | null
           auto_validate_after_midnight?: boolean | null
           bg_color?: string | null
           child_bg_color?: string | null
@@ -758,7 +758,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          assigned_to_user_id?: string
+          assigned_to_user_id?: string | null
           auto_validate_after_midnight?: boolean | null
           bg_color?: string | null
           child_bg_color?: string | null

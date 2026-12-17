@@ -38,6 +38,8 @@ export function useTodayTasks() {
           evidence:task_evidence_photos(id, storage_key)
         `)
         .eq("family_id", familyId!)
+        // Une tâche dont l'assigné a supprimé son compte est conservée en historique, mais n'est plus actionnable.
+        .not("assigned_to_user_id", "is", null)
         .eq("scheduled_for_date", today);
 
       if (error) throw error;

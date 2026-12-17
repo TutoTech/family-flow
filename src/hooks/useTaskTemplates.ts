@@ -16,7 +16,7 @@ export interface TaskTemplate {
   points_reward: number;
   due_time: string;
   recurrence_type: string;
-  assigned_to_user_id: string;
+  assigned_to_user_id: string | null;
   requires_photo: boolean;
   overdue_penalty_enabled: boolean;
   overdue_penalty_points: number;

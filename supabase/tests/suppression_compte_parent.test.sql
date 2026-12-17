@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyer A (…0a, plan payant : deux parents) : parents PA (…a1, supprimé) et PA2 (…a2), enfant CA (…c1). Foyer B (…0b) : parent PB (…b1), enfant CB (…d1).
 begin;
-select plan(35);
+select plan(38);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -33,7 +33,10 @@ select is((select count(*) from information_schema.columns where table_schema = 
 select is((select count(*) from pg_constraint where convalidated and conname in (
   'task_templates_created_by_user_id_fkey', 'task_instances_validated_by_user_id_fkey',
   'task_evidence_photos_uploaded_by_user_id_fkey', 'penalties_log_logged_by_parent_id_fkey',
-  'reward_redemptions_approved_by_parent_id_fkey')), 5::bigint, 'CA-01 : les cinq clés étrangères sont validées');
+  'reward_redemptions_approved_by_parent_id_fkey', 'task_templates_assigned_to_user_id_fkey',
+  'task_instances_assigned_to_user_id_fkey')), 7::bigint, 'CA-01 : les sept clés étrangères sont validées');
+select is((select confdeltype::text from pg_constraint where conrelid = 'public.task_templates'::regclass and conname = 'task_templates_assigned_to_user_id_fkey'), 'n', 'CA-01 : task_templates.assigned_to_user_id en SET NULL');
+select is((select confdeltype::text from pg_constraint where conrelid = 'public.task_instances'::regclass and conname = 'task_instances_assigned_to_user_id_fkey'), 'n', 'CA-01 : task_instances.assigned_to_user_id en SET NULL');
 
 -- Données de A référençant PA (…a1) dans les cinq tables, plus ses données personnelles.
 insert into public.house_rules (id, family_id, label, points_penalty) values
@@ -95,7 +98,7 @@ select is((select count(*) from public.notifications where user_id = '00000000-0
 select is((select count(*) from public.device_tokens where user_id = '00000000-0000-4000-8000-0000000000b1'), 1::bigint, 'CA-02 : foyer B, jeton intact');
 
 -- Tâche assignée à un parent (possible seulement par l'API : l'interface n'assigne qu'à des enfants).
--- Les assignations restent en CASCADE : la tâche personnelle d'un compte supprimé disparaît, celles des autres restent.
+-- Les assignations passent à NULL : modèle et tâche sont conservés, le modèle est désactivé.
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000073', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a2', 'Modèle assigné au parent', '18:00', '00000000-0000-4000-8000-0000000000a2');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
@@ -118,9 +121,10 @@ select throws_ok($$insert into public.notifications (user_id, title, body) value
 delete from auth.users where id = '00000000-0000-4000-8000-0000000000a2';
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-07 : la suppression de l''utilisateur actif cascade ses notifications');
 select is((select count(*) from public.notifications where id = '0f000000-0000-4000-8000-0000000000f0'), 1::bigint, 'CA-07 : l''orpheline historique est toujours là');
-select is((select count(*) from public.task_templates where assigned_to_user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-02 : modèle assigné au parent supprimé avec lui');
-select is((select count(*) from public.task_instances where assigned_to_user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-02 : tâche assignée au parent supprimée avec lui');
-select is((select count(*) from public.task_templates where id = '70000000-0000-4000-8000-000000000071'), 1::bigint, 'CA-02 : le modèle de l''enfant du foyer reste');
+select is((select count(*) from public.task_templates where id = '70000000-0000-4000-8000-000000000073' and assigned_to_user_id is null), 1::bigint, 'CA-02 : modèle assigné au parent conservé, assigné à NULL');
+select is((select is_active from public.task_templates where id = '70000000-0000-4000-8000-000000000073'), false, 'CA-02 : ce modèle est désactivé');
+select is((select count(*) from public.task_instances where id = 'a5000000-0000-4000-8000-0000000000a9' and assigned_to_user_id is null), 1::bigint, 'CA-02 : tâche assignée au parent conservée, assigné à NULL');
+select is((select is_active from public.task_templates where id = '70000000-0000-4000-8000-000000000071'), true, 'CA-02 : le modèle de l''enfant reste actif');
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000b1' and title = 'Pour PB'), 1::bigint, 'CA-07 : la notification du foyer B est intacte');
 
 select * from finish();

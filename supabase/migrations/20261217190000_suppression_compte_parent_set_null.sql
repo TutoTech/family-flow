@@ -13,13 +13,16 @@
 -- lock_timeout : si un verrou n'est pas obtenu en 5 s, la migration échoue proprement (rien n'est appliqué)
 -- au lieu de bloquer les requêtes de l'application en file derrière elle.
 --
--- Les colonnes assigned_to_user_id (task_templates, task_instances) restent en ON DELETE CASCADE : une tâche
--- assignée à un compte supprimé est personnelle à ce compte, comme pour un enfant supprimé. L'application
--- n'assigne qu'à des enfants du foyer.
+-- Assignations : assigned_to_user_id (task_templates, task_instances) passe aussi en SET NULL, pour qu'aucun
+-- modèle ni aucune tâche du foyer ne disparaisse avec le compte (un parent peut être assigné via l'API).
+-- Un modèle sans assigné est désactivé automatiquement (trigger ci-dessous) : plus aucune tâche n'est générée
+-- pour lui, car generate_daily_task_instances ne retient que les modèles actifs dont l'assigné est du foyer.
 
 set local lock_timeout = '5s';
 
 alter table public.task_templates alter column created_by_user_id drop not null;
+alter table public.task_templates alter column assigned_to_user_id drop not null;
+alter table public.task_instances alter column assigned_to_user_id drop not null;
 alter table public.task_evidence_photos alter column uploaded_by_user_id drop not null;
 alter table public.penalties_log alter column logged_by_parent_id drop not null;
 
@@ -49,3 +52,30 @@ alter table public.reward_redemptions add constraint reward_redemptions_approved
 alter table public.notifications drop constraint if exists notifications_user_id_fkey;
 alter table public.notifications add constraint notifications_user_id_fkey
   foreign key (user_id) references auth.users(id) on delete cascade not valid;
+
+alter table public.task_templates drop constraint if exists task_templates_assigned_to_user_id_fkey;
+alter table public.task_templates add constraint task_templates_assigned_to_user_id_fkey
+  foreign key (assigned_to_user_id) references auth.users(id) on delete set null not valid;
+
+alter table public.task_instances drop constraint if exists task_instances_assigned_to_user_id_fkey;
+alter table public.task_instances add constraint task_instances_assigned_to_user_id_fkey
+  foreign key (assigned_to_user_id) references auth.users(id) on delete set null not valid;
+
+-- Un modèle dont l'assigné disparaît est conservé mais désactivé (SECURITY INVOKER : il ne touche que la ligne).
+create or replace function public.desactiver_modele_sans_assigne()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.assigned_to_user_id is null and old.assigned_to_user_id is not null then
+    new.is_active := false;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tr_desactiver_modele_sans_assigne on public.task_templates;
+create trigger tr_desactiver_modele_sans_assigne
+  before update of assigned_to_user_id on public.task_templates
+  for each row execute function public.desactiver_modele_sans_assigne();
