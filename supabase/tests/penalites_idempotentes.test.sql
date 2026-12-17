@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(19);
+select plan(25);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -19,12 +19,19 @@ update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' wh
 
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A', '18:00', 10, '00000000-0000-4000-8000-0000000000a1');
+insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, created_by_user_id) values
+  ('70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle B', '18:00', 10, '00000000-0000-4000-8000-0000000000b1');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a5000000-0000-4000-8000-0000000000a5', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   ('a5000000-0000-4000-8000-0000000000a6', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   ('a5000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+   '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
+  -- Instance du foyer B (enfant d1) et instance supplémentaire du foyer A (enfant c1).
+  ('b5000000-0000-4000-8000-0000000000b5', '70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b',
+   '00000000-0000-4000-8000-0000000000d1', current_date - 1, now() - interval '1 day'),
+  ('a5000000-0000-4000-8000-0000000000a9', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   -- Instance du foyer A assignée à l'enfant du foyer B : permet d'atteindre la garde du déclencheur (CA-08).
   ('a5000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
@@ -94,6 +101,10 @@ select lives_ok($$
     ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 5, 0.5, 'Manuelle'),
     ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 5, 0.5, 'Manuelle')$$,
   'CA-02 : deux pénalités manuelles s''insèrent sans conflit');
+-- N-1 : le déclencheur ne déduit pas les pénalités manuelles (l'application les déduit elle-même), mais les compte.
+select is((select row(current_points, wallet_balance, daily_penalties)::text from public.child_stats
+    where child_id = '00000000-0000-4000-8000-0000000000c1'),
+  '(80,8.00,4)', 'CA-10 : pénalités manuelles non déduites par le déclencheur, daily_penalties incrémenté');
 
 -- CA-09 : l'instance doit appartenir à l'enfant et au foyer passés (jamais de pénalité sur l'instance d'autrui).
 set local role service_role;
@@ -120,6 +131,41 @@ reset role;
 select is((select row(current_points, wallet_balance)::text from public.child_stats
     where child_id = '00000000-0000-4000-8000-0000000000d1'),
   '(100,10.00)', 'CA-08 : aucune déduction chez l''enfant de l''autre foyer');
+
+-- CA-11 : la colonne task_instance_id n'est renseignée que par la RPC. Une insertion directe par un parent
+-- (PostgREST) est refusée par la politique, avant tout contrôle de clé étrangère, donc sans oracle sur les
+-- instances des autres foyers.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select throws_ok(
+  $$insert into public.penalties_log (family_id, child_id, logged_by_parent_id, points_amount, wallet_amount, custom_title, task_instance_id)
+    values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1',
+      0, 0, 'Directe', 'b5000000-0000-4000-8000-0000000000b5')$$,
+  '42501', null, 'CA-11 : un parent ne peut pas viser l''instance d''un autre foyer');
+select throws_ok(
+  $$insert into public.penalties_log (family_id, child_id, logged_by_parent_id, points_amount, wallet_amount, custom_title, task_instance_id)
+    values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1',
+      0, 0, 'Directe', 'a5000000-0000-4000-8000-0000000000a9')$$,
+  '42501', null, 'CA-11 : un parent ne renseigne pas task_instance_id, même pour son propre foyer');
+reset role;
+
+-- Défense en profondeur : même avec service_role (qui contourne la politique), le déclencheur refuse une
+-- instance qui n'est pas celle de l'enfant et du foyer de la ligne.
+set local role service_role;
+select throws_ok(
+  $$insert into public.penalties_log (family_id, child_id, logged_by_parent_id, points_amount, wallet_amount, custom_title, task_instance_id)
+    values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1',
+      10, 1, 'Directe', 'b5000000-0000-4000-8000-0000000000b5')$$,
+  '42501', 'task_instance_mismatch', 'CA-11 : le déclencheur refuse une instance incohérente');
+
+-- La pénalité de l'instance du foyer B reste applicable par la RPC, une seule fois.
+select is(public.enregistrer_penalite_retard('b5000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000d1',
+    'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000b1', 10, 1.00, 'Modèle B'),
+  true, 'CA-11 : l''instance du foyer B n''a pas été verrouillée par une insertion du foyer A');
+reset role;
+select is((select row(current_points, wallet_balance)::text from public.child_stats
+    where child_id = '00000000-0000-4000-8000-0000000000d1'),
+  '(90,9.00)', 'CA-11 : l''enfant du foyer B est pénalisé une seule fois');
 
 select * from finish();
 rollback;

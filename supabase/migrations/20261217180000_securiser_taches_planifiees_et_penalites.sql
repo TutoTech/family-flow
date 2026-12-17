@@ -44,6 +44,17 @@ BEGIN
       RAISE EXCEPTION 'cross_family_rule_forbidden' USING ERRCODE = '42501';
     END IF;
   ELSIF NEW.task_instance_id IS NOT NULL THEN
+    -- Défense en profondeur (la politique d'insertion refuse déjà cette colonne aux clients) : l'instance
+    -- doit être celle de l'enfant et du foyer de la ligne, comme la règle ci-dessus.
+    IF NOT EXISTS (
+      SELECT 1 FROM public.task_instances
+      WHERE id = NEW.task_instance_id
+        AND family_id = NEW.family_id
+        AND assigned_to_user_id = NEW.child_id
+    ) THEN
+      RAISE EXCEPTION 'task_instance_mismatch' USING ERRCODE = '42501';
+    END IF;
+
     _points_penalty := GREATEST(COALESCE(NEW.points_amount, 0), 0);
     _wallet_penalty := GREATEST(COALESCE(NEW.wallet_amount, 0), 0);
   END IF;
@@ -58,6 +69,26 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Seule la RPC (qui contourne la RLS) renseigne task_instance_id : la version précédente de l'application ne
+-- l'envoie jamais. Sans cette condition, un parent pourrait viser par PostgREST l'instance d'un autre foyer,
+-- la verrouiller par l'index unique (sa pénalité ne serait jamais appliquée) et, selon l'erreur reçue,
+-- savoir si un identifiant existe ailleurs. Le refus par la politique précède le contrôle de clé étrangère.
+ALTER POLICY "Parents can log penalties" ON public.penalties_log
+WITH CHECK (
+  public.has_role(auth.uid(), 'parent')
+  AND family_id = public.get_user_family_id(auth.uid())
+  AND public.get_user_family_id(child_id) = public.get_user_family_id(auth.uid())
+  AND task_instance_id IS NULL
+  AND (
+    rule_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.house_rules hr
+      WHERE hr.id = penalties_log.rule_id
+        AND hr.family_id = public.get_user_family_id(auth.uid())
+    )
+  )
+);
 
 -- Point d'entrée de daily-task-reset. PostgREST ne sait pas cibler un index unique partiel avec upsert :
 -- l'INSERT ... ON CONFLICT se fait donc ici. Renvoie true si la pénalité vient d'être créée, false si

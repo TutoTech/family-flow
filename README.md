@@ -1222,17 +1222,21 @@ SELECT jobname, schedule FROM cron.job WHERE jobname IN ('daily-task-reset', 'ta
 
 #### Option B : Avec `crontab` Linux (si vous avez un VPS — Option B)
 
-> La clé `service_role` donne tous les droits : stockez-la dans un fichier lisible par vous seul (jamais dans un dépôt). La clé anonyme est refusée (`401`).
+> La clé `service_role` donne tous les droits : ne la placez ni dans la crontab ni sur la ligne de commande (visible avec `ps`). Stockez l'en-tête dans un fichier lisible par vous seul (`chmod 600`), hors de tout dépôt. La clé anonyme est refusée (`401`).
 
 ```bash
+# Une seule fois : fichier d'en-tête protégé
+umask 077
+printf 'Authorization: Bearer VOTRE_SERVICE_ROLE_KEY\n' > ~/.stoprepeat-cron-header
+
 crontab -e
 # Ajouter ces lignes :
 
-# Génération des tâches tous les jours à 5h UTC
-0 5 * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/daily-task-reset -H "Authorization: Bearer VOTRE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" >> /var/log/cron-tasks.log 2>&1
+# Remise à zéro quotidienne à 5h UTC
+0 5 * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/daily-task-reset -H @$HOME/.stoprepeat-cron-header -H "Content-Type: application/json" >> /var/log/cron-tasks.log 2>&1
 
 # Rappels de tâches toutes les 15 minutes
-*/15 * * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/task-reminders -H "Authorization: Bearer VOTRE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" >> /var/log/cron-reminders.log 2>&1
+*/15 * * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/task-reminders -H @$HOME/.stoprepeat-cron-header -H "Content-Type: application/json" >> /var/log/cron-reminders.log 2>&1
 ```
 
 #### Option C : Avec une Azure Function Timer Trigger
