@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { estAppelServiceRole } from "../_shared/serviceRole.ts";
+import { normaliserInstances, preparerPenalitesRetard } from "./logique.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,11 +13,18 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Seul l'ordonnanceur (clé service_role lue dans Vault) peut déclencher cette fonction : elle agit sur
+  // tous les foyers avec les droits service_role.
+  const cleServiceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!estAppelServiceRole(req.headers.get("Authorization"), cleServiceRole)) {
+    return new Response(JSON.stringify({ error: "Accès refusé" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, cleServiceRole!);
 
     // ── Step 1: Apply overdue penalties on yesterday's uncompleted tasks ──
     const yesterday = new Date();
@@ -43,98 +52,65 @@ Deno.serve(async (req) => {
 
     // Récupère un parent par famille (nécessaire pour logged_by_parent_id)
     const familyIds = Array.from(
-      new Set((overdueInstances ?? []).map((i: any) => i.family_id))
+      new Set((overdueInstances ?? []).map((i: { family_id: string }) => i.family_id))
     );
     const familyParents = new Map<string, string>();
+    const familyRates = new Map<string, number>();
     if (familyIds.length > 0) {
       const { data: parentRows } = await supabase
         .from("profiles")
         .select("user_id, family_id, user_roles!inner(role)")
         .in("family_id", familyIds)
         .eq("user_roles.role", "parent");
-      for (const p of (parentRows ?? []) as any[]) {
+      for (const p of (parentRows ?? []) as { user_id: string; family_id: string }[]) {
         if (!familyParents.has(p.family_id)) {
           familyParents.set(p.family_id, p.user_id);
         }
       }
+
+      // Taux de conversion points -> argent par famille (le taux par défaut est appliqué dans logique.ts)
+      const { data: settingsRows } = await supabase
+        .from("family_settings")
+        .select("family_id, points_to_money_rate")
+        .in("family_id", familyIds);
+      for (const row of (settingsRows ?? []) as { family_id: string; points_to_money_rate: number | null }[]) {
+        if (row.points_to_money_rate != null) {
+          familyRates.set(row.family_id, Number(row.points_to_money_rate));
+        }
+      }
     }
 
-    // Cache des taux de conversion points -> argent par famille
-    const familyRates = new Map<string, number>();
-
+    // Marquer en retard les tâches encore "pending"
     for (const instance of overdueInstances ?? []) {
-       // Marquer en retard si encore "pending"
       if (instance.status === "pending") {
         await supabase
           .from("task_instances")
           .update({ status: "late" })
           .eq("id", instance.id);
       }
+    }
 
-      // Appliquer la pénalité automatique si configurée sur le template
-      const template = instance.task_template as any;
-      if (template?.overdue_penalty_enabled && template?.overdue_penalty_points > 0) {
-        const penaltyPoints = template.overdue_penalty_points;
-        const familyId = instance.family_id;
-
-        // Idempotence : ne pas créer la pénalité si elle existe déjà pour cette tâche
-        const { data: existing } = await supabase
-          .from("penalties_log")
-          .select("id")
-          .eq("family_id", familyId)
-          .eq("child_id", instance.assigned_to_user_id)
-          .eq("custom_title", template.title)
-          .gte("created_at", `${yesterdayStr}T00:00:00Z`)
-          .lte("created_at", `${yesterdayStr}T23:59:59Z`)
-          .maybeSingle();
-
-        if (existing) continue;
-
-        const parentId = familyParents.get(familyId);
-        if (!parentId) continue;
-
-        // Calcule la déduction wallet via le taux de conversion de la famille
-        let rate = familyRates.get(familyId);
-        if (rate === undefined) {
-          const { data: settings } = await supabase
-            .from("family_settings")
-            .select("points_to_money_rate")
-            .eq("family_id", familyId)
-            .single();
-          rate = settings?.points_to_money_rate ?? 0.1;
-          familyRates.set(familyId, rate);
-        }
-        const walletDeduction = Number((penaltyPoints * rate).toFixed(2));
-
-        // Insertion dans penalties_log : les triggers s'occupent
-        // de déduire les points/wallet et de créer la notification.
-        const { error: penaltyError } = await supabase.from("penalties_log").insert({
-          child_id: instance.assigned_to_user_id,
-          family_id: familyId,
-          logged_by_parent_id: parentId,
-          points_amount: penaltyPoints,
-          wallet_amount: walletDeduction,
-          custom_title: template.title,
-        });
-
-        if (!penaltyError) {
-          // Déduction manuelle car le trigger handle_penalty_logged ne traite que rule_id
-          const { data: stats } = await supabase
-            .from("child_stats")
-            .select("current_points, wallet_balance")
-            .eq("child_id", instance.assigned_to_user_id)
-            .single();
-          if (stats) {
-            await supabase
-              .from("child_stats")
-              .update({
-                current_points: Math.max(0, stats.current_points - penaltyPoints),
-                wallet_balance: Math.max(0, Number(stats.wallet_balance) - walletDeduction),
-              })
-              .eq("child_id", instance.assigned_to_user_id);
-          }
-          penaltiesApplied++;
-        }
+    // Pénalités automatiques : la base écrit la ligne une seule fois par instance et déduit points et
+    // tirelire dans le même ordre (déclencheur), donc une ré-exécution ne pénalise jamais deux fois.
+    const penalites = preparerPenalitesRetard(
+      normaliserInstances(overdueInstances),
+      familyParents,
+      familyRates,
+    );
+    for (const penalite of penalites) {
+      const { data: appliquee, error: penaltyError } = await supabase.rpc("enregistrer_penalite_retard", {
+        _task_instance_id: penalite.task_instance_id,
+        _child_id: penalite.child_id,
+        _family_id: penalite.family_id,
+        _logged_by_parent_id: penalite.logged_by_parent_id,
+        _points_amount: penalite.points_amount,
+        _wallet_amount: penalite.wallet_amount,
+        _custom_title: penalite.custom_title,
+      });
+      if (penaltyError) {
+        console.error("Pénalité de retard non enregistrée :", penaltyError.message);
+      } else if (appliquee === true) {
+        penaltiesApplied++;
       }
     }
 
