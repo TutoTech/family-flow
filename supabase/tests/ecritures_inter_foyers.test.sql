@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(74);
+select plan(89);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -286,6 +286,42 @@ alter table public.manual_adjustments enable trigger on_manual_adjustment;
 alter table public.penalties_log enable trigger on_penalty_logged;
 delete from public.reward_redemptions where id in ('c3000000-0000-4000-8000-0000000000c3', 'c5000000-0000-4000-8000-0000000000c5');
 delete from public.task_instances where id in ('a7000000-0000-4000-8000-0000000000a7', 'a8000000-0000-4000-8000-0000000000a8');
+
+-- Modèles de tâche et badges : même règle de cohérence du foyer (CA-22 à CA-25).
+create temp table etat_modeles as select pg_temp.etat_b() as b,
+  (select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000c1') as notifs_a;
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select throws_ok($$insert into public.task_templates (family_id, assigned_to_user_id, title, due_time, created_by_user_id)
+  values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', 'Modèle hors foyer', '18:00', '00000000-0000-4000-8000-0000000000a1')$$, '42501', null, 'CA-22 : modèle assigné à l''enfant d''un autre foyer refusé');
+select throws_ok($$insert into public.task_templates (family_id, assigned_to_user_id, title, due_time, created_by_user_id)
+  values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Auteur usurpé', '18:00', '00000000-0000-4000-8000-0000000000b1')$$, '42501', null, 'CA-22 : auteur du modèle différent de l''appelant refusé');
+select throws_ok($$update public.task_templates set assigned_to_user_id = '00000000-0000-4000-8000-0000000000d1' where id = '70000000-0000-4000-8000-000000000071'$$,
+  '42501', null, 'CA-22 : réaffectation d''un modèle vers l''enfant d''un autre foyer refusée');
+select throws_ok($$update public.task_templates set family_id = 'b0000000-0000-4000-8000-00000000000b' where id = '70000000-0000-4000-8000-000000000071'$$,
+  '42501', null, 'CA-22 : changement de foyer d''un modèle refusé');
+select lives_ok($$insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, created_by_user_id)
+  values ('70000000-0000-4000-8000-000000000073', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A2', '18:00', '00000000-0000-4000-8000-0000000000a1')$$, 'CA-24 : modèle du foyer A pour l''enfant A créé');
+select throws_ok($$insert into public.child_badges (child_id, badge_key) values ('00000000-0000-4000-8000-0000000000d1', 'cle_test_hors_foyer')$$,
+  '42501', null, 'CA-23 : badge pour l''enfant d''un autre foyer refusé');
+select lives_ok($$insert into public.child_badges (child_id, badge_key) values ('00000000-0000-4000-8000-0000000000c1', 'cle_test_foyer')$$,
+  'CA-23 : badge pour l''enfant de son foyer toujours accepté');
+reset role;
+select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000c1'), (select notifs_a + 1 from etat_modeles),
+  'CA-24 : le modèle du foyer A notifie l''enfant A');
+select is(pg_temp.etat_b(), (select b from etat_modeles), 'CA-22 : aucune notification ni changement pour l''enfant B');
+select is((select count(*) from public.child_badges where child_id = '00000000-0000-4000-8000-0000000000d1'), 0::bigint, 'CA-23 : badges de l''enfant B inchangés');
+-- Modèle incohérent préexistant (créé par le propriétaire) : pas de notification, pas d'instance pour l'enfant B.
+insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, created_by_user_id) values
+  ('70000000-0000-4000-8000-000000000074', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', 'Modèle incohérent', '18:00', '00000000-0000-4000-8000-0000000000a1');
+select is(pg_temp.etat_b(), (select b from etat_modeles), 'CA-25 : le déclencheur ne notifie pas l''enfant d''un autre foyer');
+set local role service_role;
+select lives_ok($$select public.generate_daily_task_instances('a0000000-0000-4000-8000-00000000000a')$$, 'CA-25 : la génération quotidienne ne lève pas d''erreur');
+reset role;
+select is((select count(*) from public.task_instances where task_template_id = '70000000-0000-4000-8000-000000000074'), 0::bigint,
+  'CA-25 : aucune instance générée pour l''enfant d''un autre foyer');
+select is((select count(*) from public.task_instances where task_template_id = '70000000-0000-4000-8000-000000000073'), 1::bigint,
+  'CA-24 : le modèle du foyer A génère toujours son instance');
+select is(pg_temp.etat_b(), (select b from etat_modeles), 'CA-25 : état de l''enfant B inchangé après la génération');
 
 -- Utilisateur anonyme : aucune écriture ni lecture sur les quatre tables.
 set local role anon; select set_config('request.jwt.claims', '{"role":"anon"}', true);
