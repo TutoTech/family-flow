@@ -166,6 +166,7 @@ export type Database = {
           photo_retention_days: number
           points_to_money_rate: number
           streak_bonus_percent: number
+          timezone: string
           tts_delay_minutes: number
           updated_at: string
           vacation_mode: boolean
@@ -180,6 +181,7 @@ export type Database = {
           photo_retention_days?: number
           points_to_money_rate?: number
           streak_bonus_percent?: number
+          timezone?: string
           tts_delay_minutes?: number
           updated_at?: string
           vacation_mode?: boolean
@@ -194,6 +196,7 @@ export type Database = {
           photo_retention_days?: number
           points_to_money_rate?: number
           streak_bonus_percent?: number
+          timezone?: string
           tts_delay_minutes?: number
           updated_at?: string
           vacation_mode?: boolean

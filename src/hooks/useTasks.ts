@@ -9,11 +9,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "./useProfileSwitch";
 import { useEffect } from "react";
+import { useFamilyTimezone } from "@/hooks/useFamilyTimezone";
+import { getTodayInTimezone } from "@/lib/timezone";
 
 export function useTodayTasks() {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const familyId = profile?.family_id;
+  // « Aujourd'hui » est le jour du foyer, pas celui de l'UTC : entre minuit et 1 h/2 h à Paris, l'UTC est encore la veille.
+  const { timezone, isLoading: timezoneLoading } = useFamilyTimezone();
+  const today = getTodayInTimezone(timezone);
 
   // Génère les instances de tâches du jour au chargement (via fonction RPC)
   // On attend la fin du RPC avant de rafraîchir la liste pour éviter un race condition
@@ -27,9 +32,9 @@ export function useTodayTasks() {
 
   /** Requête des tâches du jour avec les détails du template et les photos de preuve */
   const tasksQuery = useQuery({
-    queryKey: ["today-tasks", familyId],
+    // Le fuseau fait partie de la clé : un changement de fuseau recharge les tâches même si la date locale reste la même.
+    queryKey: ["today-tasks", familyId, timezone, today],
     queryFn: async () => {
-      const today = new Date().toISOString().split("T")[0];
       const { data, error } = await supabase
         .from("task_instances")
         .select(`
@@ -69,7 +74,8 @@ export function useTodayTasks() {
 
       return sortedData;
     },
-    enabled: !!familyId,
+    // On attend le fuseau du foyer pour ne pas interroger un mauvais jour puis recharger.
+    enabled: !!familyId && !timezoneLoading,
   });
 
   /** Mutation pour marquer une tâche comme terminée (avec upload de photo optionnel) */
@@ -290,7 +296,8 @@ export function useTodayTasks() {
 
   return { 
     tasks: tasksQuery.data ?? [], 
-    isLoading: tasksQuery.isLoading, 
+    isLoading: tasksQuery.isLoading || timezoneLoading,
+    timezone,
     completeTask, validateTask, resetTask, skipTask, markNotDone, updateChildTaskColor, reorderDailyTasks
   };
 }

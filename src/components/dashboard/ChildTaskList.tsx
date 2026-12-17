@@ -11,6 +11,7 @@ import { CheckCircle2, Camera, Clock, Star, Ban, Filter, Palette } from "lucide-
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TASK_COLORS } from "@/utils/taskColors";
 import { getErrorMessage } from "@/lib/utils";
+import { formatTimeInTimezone } from "@/lib/timezone";
 
 type StatusFilter = "all" | "pending" | "awaiting_validation" | "validated" | "rejected" | "not_done" | "skipped" | "late" | "done";
 
@@ -27,11 +28,11 @@ const STATUS_GROUPS: { key: StatusFilter; color: string }[] = [
 ];
 
 export default function ChildTaskList() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { activeProfile, isImpersonating } = useProfileSwitch();
   const viewUserId = isImpersonating ? activeProfile?.userId : user?.id;
-  const { tasks, isLoading, completeTask, skipTask, updateChildTaskColor } = useTodayTasks();
+  const { tasks, isLoading, timezone, completeTask, skipTask, updateChildTaskColor } = useTodayTasks();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingTaskIdRef = useRef<string | null>(null);
@@ -220,7 +221,7 @@ export default function ChildTaskList() {
                       </span>
                       <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                         <Clock className="h-3 w-3" />
-                        {new Date(task.due_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                        {formatTimeInTimezone(task.due_at, timezone, i18n.language)}
                       </span>
                     </div>
                   </div>

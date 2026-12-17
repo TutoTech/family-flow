@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,7 @@ import { CURRENCIES, CurrencyCode } from "@/hooks/useCurrency";
 import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useTheme } from "next-themes";
 import { getErrorMessage } from "@/lib/utils";
+import { DEFAULT_TIMEZONE, getSupportedTimezones } from "@/lib/timezone";
 
 interface FamilySettings {
   points_to_money_rate: number;
@@ -33,6 +34,7 @@ interface FamilySettings {
   photo_retention_days: number;
   currency: string;
   auto_validate_after_midnight: boolean;
+  timezone: string;
 }
 
 export default function FamilySettingsPage() {
@@ -83,6 +85,7 @@ export default function FamilySettingsPage() {
           photo_retention_days: data.photo_retention_days,
           currency: data.currency ?? "EUR",
           auto_validate_after_midnight: data.auto_validate_after_midnight ?? false,
+          timezone: data.timezone ?? DEFAULT_TIMEZONE,
         });
       }
       if (error) toast.error(t("settings.loadError"));
@@ -115,6 +118,9 @@ export default function FamilySettingsPage() {
     } else {
       toast.success(t("settings.saved"));
       queryClient.invalidateQueries({ queryKey: ["family-currency"] });
+      // Le fuseau décide du jour courant : lecture du fuseau et liste des tâches du jour à recharger.
+      queryClient.invalidateQueries({ queryKey: ["family-timezone"] });
+      queryClient.invalidateQueries({ queryKey: ["today-tasks"] });
     }
     setSaving(false);
   };
@@ -130,6 +136,13 @@ export default function FamilySettingsPage() {
   const handleCurrencyChange = (code: string) => {
     setSettings((prev) => (prev ? { ...prev, currency: code } : prev));
   };
+
+  // Fuseaux courants en tête (voir getSupportedTimezones), puis le reste ; la valeur enregistrée est toujours présente, même hors liste du navigateur.
+  const timezones = useMemo(() => {
+    const liste = getSupportedTimezones();
+    const courant = settings?.timezone;
+    return courant && !liste.includes(courant) ? [courant, ...liste] : liste;
+  }, [settings?.timezone]);
 
   const currencySymbol = CURRENCIES.find((c) => c.code === settings?.currency)?.symbol ?? "€";
 
@@ -226,6 +239,31 @@ export default function FamilySettingsPage() {
                 <SelectItem value="en">{t("settings.english")}</SelectItem>
               </SelectContent>
             </Select>
+          </CardContent>
+        </Card>
+
+        {/* Fuseau horaire : jours, heures limites, séries et rappels */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Globe className="h-5 w-5 text-primary" />
+              {t("settings.timezoneTitle")}
+            </CardTitle>
+            <CardDescription>{t("settings.timezoneDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Label htmlFor="family-timezone">{t("settings.timezoneLabel")}</Label>
+            <Select value={settings.timezone} onValueChange={(value) => updateField("timezone", value)}>
+              <SelectTrigger id="family-timezone" className="w-full max-w-xs" aria-describedby="family-timezone-hint">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {timezones.map((zone) => (
+                  <SelectItem key={zone} value={zone}>{zone.replace(/_/g, " ")}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="family-timezone-hint" className="text-xs text-muted-foreground">{t("settings.timezoneHint")}</p>
           </CardContent>
         </Card>
 
