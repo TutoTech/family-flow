@@ -2,8 +2,11 @@
 -- Les vues sont aussi contrôlées : une vue sans security_invoker = true s'exécute avec
 -- les droits de son propriétaire et contourne la RLS des tables sous-jacentes. Une vue
 -- matérialisée ne supporte pas la RLS : elle est refusée dans public.
+-- Les fonctions SECURITY DEFINER de public (hors déclencheurs, jamais appelables directement) ne doivent pas être
+-- exécutables par anon, sauf la liste blanche des deux parcours sans session : le droit EXECUTE accordé par
+-- défaut à PUBLIC doit être révoqué explicitement, ce que ce contrôle rend impossible à oublier.
 begin;
-select plan(7);
+select plan(9);
 
 -- Liste triée des vues de public dont security_invoker n'est pas vrai (option absente,
 -- false ou off). Le cast ::boolean accepte toutes les formes valides (true, on, yes…).
@@ -26,6 +29,17 @@ language sql stable as $$
   where n.nspname = 'public' and c.relkind = 'm'
 $$;
 
+-- Liste triée des fonctions SECURITY DEFINER non-déclencheurs de public exécutables par anon, hors liste blanche.
+create function pg_temp.fonctions_definer_ouvertes_a_anon() returns text
+language sql stable as $$
+  select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.oid::regprocedure::text), '')
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef
+    and p.prorettype <> 'pg_catalog.trigger'::regtype
+    and p.proname not in ('lookup_family_by_invite_code', 'get_child_login_email')
+    and has_function_privilege('anon', p.oid, 'execute')
+$$;
+
 select ok(
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind in ('r', 'p')) > 0,
@@ -41,6 +55,9 @@ select is(pg_temp.vues_sans_security_invoker(), '',
 select is(pg_temp.vues_materialisees_public(), '',
   'aucune vue matérialisée dans public, car elles ne supportent pas la RLS (sinon : liste des vues fautives)');
 
+select is(pg_temp.fonctions_definer_ouvertes_a_anon(), '',
+  'aucune fonction SECURITY DEFINER de public (hors déclencheurs et liste blanche) n''est exécutable par anon (sinon : liste des fonctions fautives)');
+
 -- Auto-contrôle : des témoins créés après le contrôle de l'état réel prouvent que la
 -- détection n'est ni aveugle ni trop zélée. Le rollback final les supprime.
 create view public.zz_garde_fou_vue_sans_invoker as select 1 as x;
@@ -52,6 +69,11 @@ select ok(not ('zz_garde_fou_vue_avec_invoker' = any(string_to_array(pg_temp.vue
   'auto-contrôle : une vue avec security_invoker = on est acceptée');
 select ok('zz_garde_fou_vue_materialisee' = any(string_to_array(pg_temp.vues_materialisees_public(), ', ')),
   'auto-contrôle : une vue matérialisée est détectée');
+
+create function public.zz_garde_fou_fonction_definer() returns integer
+language sql security definer set search_path = public, pg_temp as $$ select 1 $$;
+select ok('zz_garde_fou_fonction_definer()' = any(string_to_array(pg_temp.fonctions_definer_ouvertes_a_anon(), ', ')),
+  'auto-contrôle : une fonction SECURITY DEFINER exécutable par anon est détectée');
 
 select * from finish();
 rollback;
