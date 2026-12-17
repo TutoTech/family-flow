@@ -30,6 +30,37 @@ export interface PenaliteRetard {
   custom_title: string;
 }
 
+const estTexte = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+function normaliserModele(brut: unknown): ModeleEnRetard | null {
+  // PostgREST renvoie un objet pour une relation « many-to-one », mais le typage de la requête peut l'annoncer en tableau.
+  const m = Array.isArray(brut) ? brut[0] : brut;
+  if (typeof m !== "object" || m === null) return null;
+  const { title, overdue_penalty_enabled, overdue_penalty_points } = m as Record<string, unknown>;
+  if (typeof title !== "string") return null;
+  return {
+    title,
+    overdue_penalty_enabled: overdue_penalty_enabled === true,
+    overdue_penalty_points: typeof overdue_penalty_points === "number" ? overdue_penalty_points : null,
+  };
+}
+
+/**
+ * Réduit la réponse brute de Supabase à la forme attendue, sans double cast : une ligne incomplète
+ * est écartée plutôt que de produire une pénalité sur des identifiants invalides.
+ */
+export function normaliserInstances(brut: unknown): InstanceEnRetard[] {
+  if (!Array.isArray(brut)) return [];
+  const instances: InstanceEnRetard[] = [];
+  for (const ligne of brut) {
+    if (typeof ligne !== "object" || ligne === null) continue;
+    const { id, assigned_to_user_id, family_id, status, task_template } = ligne as Record<string, unknown>;
+    if (!estTexte(id) || !estTexte(assigned_to_user_id) || !estTexte(family_id) || !estTexte(status)) continue;
+    instances.push({ id, assigned_to_user_id, family_id, status, task_template: normaliserModele(task_template) });
+  }
+  return instances;
+}
+
 export function calculerDeductionPortefeuille(pointsPenalite: number, taux: number): number {
   return Number((pointsPenalite * taux).toFixed(2));
 }

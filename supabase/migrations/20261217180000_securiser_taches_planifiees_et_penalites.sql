@@ -81,6 +81,17 @@ BEGIN
     RAISE EXCEPTION 'task_instance_id_required' USING ERRCODE = '22004';
   END IF;
 
+  -- L'instance doit appartenir à l'enfant et au foyer passés : sans ce contrôle, un appel pourrait
+  -- rattacher (et donc verrouiller par l'index unique) la pénalité d'une instance qui n'est pas la sienne.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.task_instances
+    WHERE id = _task_instance_id
+      AND family_id = _family_id
+      AND assigned_to_user_id = _child_id
+  ) THEN
+    RAISE EXCEPTION 'task_instance_mismatch' USING ERRCODE = '42501';
+  END IF;
+
   INSERT INTO public.penalties_log (
     task_instance_id, child_id, family_id, logged_by_parent_id, points_amount, wallet_amount, custom_title
   )

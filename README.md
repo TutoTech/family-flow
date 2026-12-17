@@ -879,39 +879,19 @@ VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...votre_anon_
 
 ---
 
-### 📝 Étape 8 — Modifier la fonction `send_push_on_notification`
+### 📝 Étape 8 — Autoriser la base à appeler les Edge Functions
 
-La fonction SQL `send_push_on_notification` contient en dur l'URL du projet Supabase et la clé anon. Vous devez la mettre à jour avec **vos propres valeurs**.
+La fonction SQL `send_push_on_notification` est fournie par les migrations du dépôt : elle passe par `private.invoke_edge_function()`, qui lit la clé `service_role` et l'adresse des Edge Functions dans **Vault**. **Ne recopiez jamais cette clé dans le corps d'une fonction SQL** (elle serait stockée en clair dans la définition de la fonction).
 
-Exécutez cette migration SQL dans le SQL Editor de votre Supabase :
+Une seule fois par environnement, dans le SQL Editor de votre Supabase :
 
 ```sql
-CREATE OR REPLACE FUNCTION public.send_push_on_notification()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'public'
-AS $function$
-BEGIN
-  PERFORM net.http_post(
-    url := 'https://VOTRE_PROJET.supabase.co/functions/v1/send-push',
-    body := jsonb_build_object(
-      'user_id', NEW.user_id,
-      'title', NEW.title,
-      'body', NEW.body,
-      'type', NEW.type,
-      'metadata', NEW.metadata
-    ),
-    headers := '{"Content-Type": "application/json", "Authorization": "Bearer VOTRE_SERVICE_ROLE_KEY"}'::jsonb
-  );
-  RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-  RETURN NEW;
-END;
-$function$;
+SELECT vault.create_secret('<clé service_role>', 'service_role_key', 'Appels pg_net vers les Edge Functions');
+-- Facultatif si la passerelle n'est pas joignable sous le nom « kong » depuis la base :
+SELECT vault.create_secret('https://VOTRE_PROJET.supabase.co/functions/v1', 'edge_functions_url');
 ```
 
-> **Remplacez** `VOTRE_PROJET` et `VOTRE_SERVICE_ROLE_KEY` par les valeurs de votre projet Supabase.
+Sans le secret `service_role_key`, les appels sont ignorés avec un avertissement (aucune erreur bloquante).
 
 ---
 

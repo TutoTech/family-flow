@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(16);
+select plan(19);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -25,7 +25,10 @@ insert into public.task_instances (id, task_template_id, family_id, assigned_to_
   ('a5000000-0000-4000-8000-0000000000a6', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   ('a5000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day');
+   '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
+  -- Instance du foyer A assignée à l'enfant du foyer B : permet d'atteindre la garde du déclencheur (CA-08).
+  ('a5000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+   '00000000-0000-4000-8000-0000000000d1', current_date - 1, now() - interval '1 day');
 update public.child_stats set current_points = 100, wallet_balance = 10
   where child_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1');
 
@@ -92,11 +95,25 @@ select lives_ok($$
     ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 5, 0.5, 'Manuelle')$$,
   'CA-02 : deux pénalités manuelles s''insèrent sans conflit');
 
--- CA-08 : un enfant d'un autre foyer est refusé même avec service_role, sans écriture ni déduction
--- (instance encore non pénalisée : sur une instance déjà pénalisée, ON CONFLICT sortirait avant le déclencheur).
+-- CA-09 : l'instance doit appartenir à l'enfant et au foyer passés (jamais de pénalité sur l'instance d'autrui).
 set local role service_role;
 select throws_ok(
   $$select public.enregistrer_penalite_retard('a5000000-0000-4000-8000-0000000000a7', '00000000-0000-4000-8000-0000000000d1',
+    'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a1', 10, 1.00, 'Modèle A')$$,
+  '42501', 'task_instance_mismatch', 'CA-09 : instance d''un autre enfant refusée');
+select throws_ok(
+  $$select public.enregistrer_penalite_retard('a5000000-0000-4000-8000-0000000000a7', '00000000-0000-4000-8000-0000000000c1',
+    'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000b1', 10, 1.00, 'Modèle A')$$,
+  '42501', 'task_instance_mismatch', 'CA-09 : instance d''un autre foyer refusée');
+select throws_ok(
+  $$select public.enregistrer_penalite_retard('a5000000-0000-4000-8000-0000000000ff', '00000000-0000-4000-8000-0000000000c1',
+    'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a1', 10, 1.00, 'Modèle A')$$,
+  '42501', 'task_instance_mismatch', 'CA-09 : instance inexistante refusée');
+
+-- CA-08 : un enfant d'un autre foyer est refusé par le déclencheur même avec service_role, sans écriture
+-- ni déduction (instance cohérente avec l'enfant : seule la garde du foyer s'applique).
+select throws_ok(
+  $$select public.enregistrer_penalite_retard('a5000000-0000-4000-8000-0000000000a8', '00000000-0000-4000-8000-0000000000d1',
     'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a1', 10, 1.00, 'Modèle A')$$,
   '42501', 'cross_family_penalty_forbidden', 'CA-08 : enfant d''un autre foyer refusé');
 reset role;

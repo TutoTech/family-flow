@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
-import { type InstanceEnRetard, preparerPenalitesRetard } from "./logique.ts";
+import { normaliserInstances, preparerPenalitesRetard } from "./logique.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     // Pénalités automatiques : la base écrit la ligne une seule fois par instance et déduit points et
     // tirelire dans le même ordre (déclencheur), donc une ré-exécution ne pénalise jamais deux fois.
     const penalites = preparerPenalitesRetard(
-      (overdueInstances ?? []) as unknown as InstanceEnRetard[],
+      normaliserInstances(overdueInstances),
       familyParents,
       familyRates,
     );

@@ -3,6 +3,7 @@ import { estAppelServiceRole } from "../../supabase/functions/_shared/serviceRol
 import { estAppelServiceRole as reexport } from "../../supabase/functions/cleanup-evidence-photos/selection";
 import {
   calculerDeductionPortefeuille,
+  normaliserInstances,
   preparerPenalitesRetard,
   type InstanceEnRetard,
 } from "../../supabase/functions/daily-task-reset/logique";
@@ -79,5 +80,30 @@ describe("préparation des pénalités de retard", () => {
   it("applique le taux par défaut de 0,1 quand le foyer n'en a pas", () => {
     const [p] = preparerPenalitesRetard([instance("i1")], new Map([["foyer-1", "parent-1"]]), new Map());
     expect(p.wallet_amount).toBe(1);
+  });
+});
+
+describe("normalisation de la réponse Supabase", () => {
+  const ligne = {
+    id: "i1",
+    assigned_to_user_id: "enfant-1",
+    family_id: "foyer-1",
+    status: "pending",
+    task_template: { title: "Ranger", overdue_penalty_enabled: true, overdue_penalty_points: 10 },
+  };
+
+  it("accepte le modèle sous forme d'objet ou de tableau à un élément", () => {
+    expect(normaliserInstances([ligne])[0].task_template?.title).toBe("Ranger");
+    expect(normaliserInstances([{ ...ligne, task_template: [ligne.task_template] }])[0].task_template?.title).toBe("Ranger");
+  });
+
+  it("écarte les lignes dont la forme est invalide et tolère l'absence de données", () => {
+    expect(normaliserInstances(null)).toEqual([]);
+    expect(normaliserInstances([{ ...ligne, id: 42 }, "x", null, { ...ligne, family_id: undefined }])).toEqual([]);
+  });
+
+  it("traite un modèle absent ou mal formé comme sans pénalité", () => {
+    expect(normaliserInstances([{ ...ligne, task_template: null }])[0].task_template).toBeNull();
+    expect(normaliserInstances([{ ...ligne, task_template: { title: 3 } }])[0].task_template).toBeNull();
   });
 });
