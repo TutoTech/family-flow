@@ -27,6 +27,8 @@ import {
 import { fr, enUS } from "date-fns/locale";
 import { useCalendarTasks } from "@/hooks/useCalendarTasks";
 import { cn } from "@/lib/utils";
+import { useFamilyTimezone } from "@/hooks/useFamilyTimezone";
+import { formatTimeInTimezone } from "@/lib/timezone";
 
 const CHILD_COLORS = [
   "bg-primary/80 text-primary-foreground",
@@ -53,6 +55,7 @@ export default function FamilyCalendar() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
 
   const { tasks, children, isLoading } = useCalendarTasks(currentMonth);
+  const { timezone } = useFamilyTimezone();
 
   const childColorMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -223,7 +226,7 @@ export default function FamilyCalendar() {
                                   </Badge>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                  {childNameMap[task.assigned_to_user_id] ?? t("common.child")} · {format(new Date(task.due_at), "HH:mm")} · {t(`calendar.status.${task.status}`)}
+                                  {childNameMap[task.assigned_to_user_id] ?? t("common.child")} · {formatTimeInTimezone(task.due_at, timezone, i18n.language)} · {t(`calendar.status.${task.status}`)}
                                 </p>
                               </div>
                             </div>
