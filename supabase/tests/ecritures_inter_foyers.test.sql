@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(66);
+select plan(74);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -230,6 +230,62 @@ reset role;
 select is((select current_points from public.child_stats where child_id = '00000000-0000-4000-8000-0000000000c1'), 50,
   'CA-07 : points de l''enfant A mis à jour correctement');
 select is(pg_temp.etat_b(), (select b from etat_initial), 'CA-07 : l''enfant B reste intact');
+
+-- Lectures : des lignes incohérentes déjà présentes (créées ici par le propriétaire, déclencheurs de contrôle
+-- désactivés le temps de l'insertion) ne sont lisibles par aucun parent ni enfant, tandis que les lignes cohérentes le restent.
+alter table public.manual_adjustments disable trigger on_manual_adjustment;
+alter table public.penalties_log disable trigger on_penalty_logged;
+insert into public.manual_adjustments (id, family_id, child_id, parent_id, type, points_amount, reason) values
+  ('d1000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 'add_points', 1, 'lisible'),
+  ('d1000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000a1', 'add_points', 1, 'incohérente');
+insert into public.penalties_log (id, family_id, child_id, rule_id, logged_by_parent_id) values
+  ('d2000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'e0000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1'),
+  ('d2000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', 'e0000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1'),
+  ('d2000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'e0000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000a1'),
+  ('d2000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', null, '00000000-0000-4000-8000-0000000000a1'),
+  ('d2000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', null, '00000000-0000-4000-8000-0000000000a1');
+insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
+  ('a7000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
+  ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
+insert into public.reward_redemptions (id, reward_id, child_id) values
+  ('c3000000-0000-4000-8000-0000000000c3', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1'),
+  ('c5000000-0000-4000-8000-0000000000c5', 'f0000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000c1');
+-- Lignes cohérentes (liste) et incohérentes (liste) de chaque table.
+create function pg_temp.lues(_table text, _ids text[]) returns integer language plpgsql as $f$
+declare _n integer;
+begin
+  execute format('select count(*) from public.%I where id = any($1::uuid[])', _table) into _n using _ids;
+  return _n;
+end $f$;
+create temp table lignes (tbl text, ok text[], ko text[]);
+insert into lignes values
+  ('manual_adjustments', array['d1000000-0000-4000-8000-000000000001'], array['d1000000-0000-4000-8000-000000000002']),
+  ('penalties_log', array['d2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000005'],
+    array['d2000000-0000-4000-8000-000000000002', 'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004']),
+  ('task_instances', array['a5000000-0000-4000-8000-0000000000a5'], array['a7000000-0000-4000-8000-0000000000a7', 'a8000000-0000-4000-8000-0000000000a8']),
+  ('reward_redemptions', array['c1000000-0000-4000-8000-0000000000c1'], array['c3000000-0000-4000-8000-0000000000c3', 'c5000000-0000-4000-8000-0000000000c5']);
+grant select on lignes to public;
+create function pg_temp.lues_ok() returns text language sql as $f$
+  select string_agg(pg_temp.lues(tbl, ok)::text, ',' order by tbl) from lignes $f$;
+create function pg_temp.lues_ko() returns text language sql as $f$
+  select string_agg(pg_temp.lues(tbl, ko)::text, ',' order by tbl) from lignes $f$;
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le parent A ne lit aucune ligne incohérente');
+select is(pg_temp.lues_ok(), '1,2,1,1', 'CA-21 : le parent A lit encore les lignes cohérentes de son foyer');
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le enfant A ne lit aucune ligne incohérente');
+select is(pg_temp.lues_ok(), '1,2,1,1', 'CA-21 : le enfant A lit encore les lignes cohérentes de son foyer');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1"}', true);
+select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le parent B ne lit aucune ligne incohérente');
+select is(pg_temp.lues_ok(), '0,0,0,0', 'CA-21 : le parent B ne lit aucune ligne du foyer A');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1"}', true);
+select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le enfant B ne lit aucune ligne incohérente');
+select is(pg_temp.lues_ok(), '0,0,0,0', 'CA-21 : le enfant B ne lit aucune ligne du foyer A');
+reset role;
+alter table public.manual_adjustments enable trigger on_manual_adjustment;
+alter table public.penalties_log enable trigger on_penalty_logged;
+delete from public.reward_redemptions where id in ('c3000000-0000-4000-8000-0000000000c3', 'c5000000-0000-4000-8000-0000000000c5');
+delete from public.task_instances where id in ('a7000000-0000-4000-8000-0000000000a7', 'a8000000-0000-4000-8000-0000000000a8');
 
 -- Utilisateur anonyme : aucune écriture ni lecture sur les quatre tables.
 set local role anon; select set_config('request.jwt.claims', '{"role":"anon"}', true);
