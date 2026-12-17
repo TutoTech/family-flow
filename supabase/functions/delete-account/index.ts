@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { type DeleteAccountClients, handleDeleteAccount } from "./handler.ts";
+import { handleDeleteAccount } from "./handler.ts";
 
 Deno.serve((req) =>
   handleDeleteAccount(req, (authHeader) => {
@@ -7,15 +7,26 @@ Deno.serve((req) =>
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+    // Client porteur du jeton de l'appelant : sert uniquement à l'identifier.
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    // Client service_role : lecture du rôle et suppression du compte.
+    const admin = createClient(supabaseUrl, serviceRoleKey);
+
+    // Adaptateur explicite vers l'interface minimale du handler : il n'expose que ce qu'il utilise.
     return {
-      // Client porteur du jeton de l'appelant : sert uniquement à l'identifier.
-      userClient: createClient(supabaseUrl, supabaseAnonKey, {
-        global: { headers: { Authorization: authHeader } },
-      }),
-      // Client service_role : lecture du rôle et suppression du compte.
-      // Le typage générique du client dépasse la profondeur d'instanciation de TypeScript face à
-      // l'interface minimale du handler : on le restreint explicitement à ce que le handler utilise.
-      adminClient: createClient(supabaseUrl, serviceRoleKey) as unknown as DeleteAccountClients["adminClient"],
+      userClient: { auth: { getUser: () => userClient.auth.getUser() } },
+      adminClient: {
+        from: (table: string) => ({
+          select: (columns: string) => ({
+            eq: (column: string, value: string) => ({
+              single: () => admin.from(table).select(columns).eq(column, value).single(),
+            }),
+          }),
+        }),
+        auth: { admin: { deleteUser: (userId: string) => admin.auth.admin.deleteUser(userId) } },
+      },
     };
   })
 );

@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyer A (…0a, plan payant : deux parents) : parents PA (…a1, supprimé) et PA2 (…a2), enfant CA (…c1). Foyer B (…0b) : parent PB (…b1), enfant CB (…d1).
 begin;
-select plan(31);
+select plan(35);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -28,6 +28,12 @@ select is((select count(*) from information_schema.columns where table_schema = 
   and (table_name, column_name) in (('task_templates', 'created_by_user_id'), ('task_instances', 'validated_by_user_id'),
     ('task_evidence_photos', 'uploaded_by_user_id'), ('penalties_log', 'logged_by_parent_id'), ('reward_redemptions', 'approved_by_parent_id'))),
   5::bigint, 'CA-01 : les cinq colonnes sont nullables');
+
+-- CA-01 : les cinq clés ont été validées par la migration 20261217190100 (aucune n'est restée NOT VALID).
+select is((select count(*) from pg_constraint where convalidated and conname in (
+  'task_templates_created_by_user_id_fkey', 'task_instances_validated_by_user_id_fkey',
+  'task_evidence_photos_uploaded_by_user_id_fkey', 'penalties_log_logged_by_parent_id_fkey',
+  'reward_redemptions_approved_by_parent_id_fkey')), 5::bigint, 'CA-01 : les cinq clés étrangères sont validées');
 
 -- Données de A référençant PA (…a1) dans les cinq tables, plus ses données personnelles.
 insert into public.house_rules (id, family_id, label, points_penalty) values
@@ -88,6 +94,14 @@ select is((select approved_by_parent_id from public.reward_redemptions where id 
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000b1' and title = 'Pour PB'), 1::bigint, 'CA-02 : foyer B, notification intacte');
 select is((select count(*) from public.device_tokens where user_id = '00000000-0000-4000-8000-0000000000b1'), 1::bigint, 'CA-02 : foyer B, jeton intact');
 
+-- Tâche assignée à un parent (possible seulement par l'API : l'interface n'assigne qu'à des enfants).
+-- Les assignations restent en CASCADE : la tâche personnelle d'un compte supprimé disparaît, celles des autres restent.
+insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, created_by_user_id) values
+  ('70000000-0000-4000-8000-000000000073', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a2', 'Modèle assigné au parent', '18:00', '00000000-0000-4000-8000-0000000000a2');
+insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
+  ('a5000000-0000-4000-8000-0000000000a9', '70000000-0000-4000-8000-000000000073', 'a0000000-0000-4000-8000-00000000000a',
+   '00000000-0000-4000-8000-0000000000a2', current_date, now() + interval '1 day');
+
 -- CA-07 : base existante contenant une notification orpheline. On retire la contrainte (schéma N-1), on
 -- insère l'orpheline, puis on rejoue exactement l'instruction de la migration.
 alter table public.notifications drop constraint notifications_user_id_fkey;
@@ -104,6 +118,9 @@ select throws_ok($$insert into public.notifications (user_id, title, body) value
 delete from auth.users where id = '00000000-0000-4000-8000-0000000000a2';
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-07 : la suppression de l''utilisateur actif cascade ses notifications');
 select is((select count(*) from public.notifications where id = '0f000000-0000-4000-8000-0000000000f0'), 1::bigint, 'CA-07 : l''orpheline historique est toujours là');
+select is((select count(*) from public.task_templates where assigned_to_user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-02 : modèle assigné au parent supprimé avec lui');
+select is((select count(*) from public.task_instances where assigned_to_user_id = '00000000-0000-4000-8000-0000000000a2'), 0::bigint, 'CA-02 : tâche assignée au parent supprimée avec lui');
+select is((select count(*) from public.task_templates where id = '70000000-0000-4000-8000-000000000071'), 1::bigint, 'CA-02 : le modèle de l''enfant du foyer reste');
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000b1' and title = 'Pour PB'), 1::bigint, 'CA-07 : la notification du foyer B est intacte');
 
 select * from finish();
