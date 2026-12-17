@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -133,6 +134,7 @@ import { dateDHierDansFuseau, dateDuJourDansFuseau } from "../../supabase/functi
 import {
   calculerHierParFoyer,
   conserverInstancesDHier,
+  lireHierParFoyer,
   listerDatesDHierDistinctes,
 } from "../../supabase/functions/daily-task-reset/logique";
 import { DEFAULT_TIMEZONE, formatTimeInTimezone, getSupportedTimezones, getTodayInTimezone } from "@/lib/timezone";
@@ -225,6 +227,34 @@ describe("CA-09 : calculs de dates des Edge Functions, foyers multi-fuseaux", ()
   });
 });
 
+describe("daily-task-reset : lecture des fuseaux (B-reset-fuseau-query)", () => {
+  const source = (reponse: { data: unknown; error: { message: string } | null }) => {
+    const select = vi.fn(async () => reponse);
+    return { select, from: vi.fn(() => ({ select })) };
+  };
+
+  it("lève si la lecture de family_settings échoue, sans repli silencieux sur Europe/Paris", async () => {
+    const double = source({ data: null, error: { message: "panne" } });
+    await expect(lireHierParFoyer(double, MINUIT_PARIS_PLUS_30)).rejects.toThrow("panne");
+    expect(double.from).toHaveBeenCalledWith("family_settings");
+  });
+
+  it("lève si la réponse n'est pas une liste", async () => {
+    await expect(lireHierParFoyer(source({ data: null, error: null }), MINUIT_PARIS_PLUS_30)).rejects.toThrow();
+  });
+
+  it("retourne la veille locale de chaque foyer et ignore les lignes mal formées", async () => {
+    const hier = await lireHierParFoyer(
+      source({
+        data: [{ family_id: "ny", timezone: "America/New_York" }, { family_id: "p", timezone: null }, null, { timezone: "UTC" }],
+        error: null,
+      }),
+      MINUIT_PARIS_PLUS_30,
+    );
+    expect(Object.fromEntries(hier)).toEqual({ ny: "2026-12-13", p: "2026-12-14" });
+  });
+});
+
 function envelopper(enfant: ReactNode, client: QueryClient, chemin = "/settings") {
   return (
     <QueryClientProvider client={client}>
@@ -299,8 +329,9 @@ describe("FamilySettings : fuseau horaire", () => {
     liberer();
 
     await waitFor(() => expect(lire().value).toBe("Europe/Paris"));
-    fireEvent.change(lire(), { target: { value: "America/Montreal" } });
-    fireEvent.click(screen.getByRole("button", { name: "settings.saveButton" }));
+    const utilisateur = userEvent.setup();
+    await utilisateur.selectOptions(lire(), "America/Montreal");
+    await utilisateur.click(screen.getByRole("button", { name: "settings.saveButton" }));
 
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("settings.saved"));
     expect(mocks.updateMock).toHaveBeenCalledWith(expect.objectContaining({ timezone: "America/Montreal" }));
@@ -331,8 +362,9 @@ describe("FamilySettings : fuseau horaire", () => {
     render(envelopper(<FamilySettingsPage />, client));
 
     await waitFor(() => expect(lire().value).toBe("Europe/Paris"));
-    fireEvent.change(lire(), { target: { value: "America/Montreal" } });
-    fireEvent.click(screen.getByRole("button", { name: "settings.saveButton" }));
+    const utilisateur = userEvent.setup();
+    await utilisateur.selectOptions(lire(), "America/Montreal");
+    await utilisateur.click(screen.getByRole("button", { name: "settings.saveButton" }));
 
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("settings.saveError"));
     expect(lire().value).toBe("America/Montreal");

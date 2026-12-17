@@ -1,9 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
 import {
-  calculerHierParFoyer,
   conserverInstancesDHier,
   listerDatesDHierDistinctes,
+  lireHierParFoyer,
   normaliserInstances,
   preparerPenalitesRetard,
 } from "./logique.ts";
@@ -36,11 +36,8 @@ Deno.serve(async (req) => {
     // « Hier » se calcule dans le fuseau de chaque foyer : en UTC, un foyer en Europe/Paris verrait encore
     // « aujourd'hui » comme la veille entre 00:00 et 02:00 heure locale.
     const maintenant = new Date();
-    const { data: reglagesFuseau } = await supabase.from("family_settings").select("family_id, timezone");
-    const hierParFoyer = calculerHierParFoyer(
-      (reglagesFuseau ?? []) as { family_id: string; timezone: string | null }[],
-      maintenant,
-    );
+    // Si la lecture échoue, l'exception part dans le catch ci-dessous (réponse 500) avant toute écriture.
+    const hierParFoyer = await lireHierParFoyer(supabase, maintenant);
 
     // Récupère les instances de tâches non complétées d'hier avec leur config de pénalité
     const { data: instancesCandidates } = await supabase

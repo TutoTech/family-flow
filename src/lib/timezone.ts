@@ -43,12 +43,17 @@ const COMMON_TIMEZONES = [
 
 /** Fuseaux IANA reconnus par le navigateur ; liste de repli si `Intl.supportedValuesOf` est absent. */
 export function getSupportedTimezones(): string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (cle: string) => string[] };
+  // Intl.supportedValuesOf date d'ES2022, au-delà de la bibliothèque TypeScript du projet : on le détecte et on valide
+  // son résultat sans assertion de type.
   let tous: string[] = [];
-  try {
-    tous = intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    tous = [];
+  const lister: unknown = "supportedValuesOf" in Intl ? Intl.supportedValuesOf : undefined;
+  if (typeof lister === "function") {
+    try {
+      const valeurs: unknown = lister.call(Intl, "timeZone");
+      if (Array.isArray(valeurs)) tous = valeurs.filter((v): v is string => typeof v === "string");
+    } catch {
+      tous = [];
+    }
   }
   const communs = COMMON_TIMEZONES.filter((fuseau) => estFuseauValide(fuseau));
   const reste = tous.filter((fuseau) => !communs.includes(fuseau));

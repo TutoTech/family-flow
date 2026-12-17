@@ -135,3 +135,30 @@ export function conserverInstancesDHier<T extends { family_id: string; scheduled
   const hierParDefaut = dateDHierDansFuseau(FUSEAU_PAR_DEFAUT, maintenant);
   return instances.filter((i) => i.scheduled_for_date === (hierParFoyer.get(i.family_id) ?? hierParDefaut));
 }
+
+/** Lecture minimale de family_settings : le client Supabase la satisfait, un double de test aussi. */
+export interface SourceReglagesFuseau {
+  from(table: "family_settings"): {
+    select(colonnes: string): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+}
+
+/**
+ * Lit les fuseaux de tous les foyers et calcule leur « hier ». En cas d'échec de lecture, la fonction lève :
+ * un repli silencieux sur Europe/Paris ferait traiter, pour un foyer à l'ouest de l'UTC, des tâches encore
+ * datées d'aujourd'hui localement, et leur appliquerait une pénalité prématurée. L'appelant doit donc l'exécuter
+ * avant toute écriture.
+ */
+export async function lireHierParFoyer(source: SourceReglagesFuseau, maintenant: Date): Promise<Map<string, string>> {
+  const { data, error } = await source.from("family_settings").select("family_id, timezone");
+  if (error) throw new Error(`Lecture des fuseaux des foyers impossible : ${error.message}`);
+  if (!Array.isArray(data)) throw new Error("Lecture des fuseaux des foyers impossible : réponse inattendue");
+  const reglages: ReglageFuseau[] = [];
+  for (const ligne of data) {
+    if (typeof ligne !== "object" || ligne === null) continue;
+    const { family_id, timezone } = ligne as Record<string, unknown>;
+    if (typeof family_id !== "string" || family_id.length === 0) continue;
+    reglages.push({ family_id, timezone: typeof timezone === "string" ? timezone : null });
+  }
+  return calculerHierParFoyer(reglages, maintenant);
+}
