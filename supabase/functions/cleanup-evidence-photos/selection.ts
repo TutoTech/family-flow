@@ -60,8 +60,5 @@ export function enLots<T>(elements: T[], taille: number): T[][] {
   return lots;
 }
 
-/** Vérifie que l'appel porte la clé service_role (seuls pg_cron et l'administrateur la détiennent). */
-export function estAppelServiceRole(entete: string | null, cleServiceRole: string | undefined): boolean {
-  if (!cleServiceRole || !entete) return false;
-  return entete === `Bearer ${cleServiceRole}`;
-}
+/** Implémentation unique partagée avec les autres tâches planifiées : deux copies finiraient par diverger. */
+export { estAppelServiceRole } from "../_shared/serviceRole.ts";

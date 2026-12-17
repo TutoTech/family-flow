@@ -902,7 +902,7 @@ BEGIN
       'type', NEW.type,
       'metadata', NEW.metadata
     ),
-    headers := '{"Content-Type": "application/json", "Authorization": "Bearer VOTRE_ANON_KEY"}'::jsonb
+    headers := '{"Content-Type": "application/json", "Authorization": "Bearer VOTRE_SERVICE_ROLE_KEY"}'::jsonb
   );
   RETURN NEW;
 EXCEPTION WHEN OTHERS THEN
@@ -911,7 +911,7 @@ END;
 $function$;
 ```
 
-> **Remplacez** `VOTRE_PROJET` et `VOTRE_ANON_KEY` par les valeurs de votre projet Supabase.
+> **Remplacez** `VOTRE_PROJET` et `VOTRE_SERVICE_ROLE_KEY` par les valeurs de votre projet Supabase.
 
 ---
 
@@ -1221,53 +1221,38 @@ L'application a besoin de **deux jobs CRON** quotidiens :
 
 | Job | Fonction appelée | Heure recommandée | Rôle |
 |---|---|---|---|
-| Génération des tâches | `daily-task-reset` | 05:00 UTC | Crée les instances de tâches du jour pour chaque famille |
+| Remise à zéro quotidienne | `daily-task-reset` | 05:00 UTC | Applique les pénalités de retard, crée les instances de tâches du jour pour chaque famille, met à jour les séries |
 | Rappels de tâches | `task-reminders` | Toutes les 15 min | Envoie des rappels avant l'heure limite des tâches |
 
 #### Option A : Avec `pg_cron` (Supabase Cloud ou auto-hébergé)
 
+Les deux tâches sont planifiées par la migration `supabase/migrations/20261217180000_securiser_taches_planifiees_et_penalites.sql`, via `private.invoke_edge_function()` : rien à saisir dans le SQL Editor. La fonction lit la clé `service_role` dans **Vault** ; créez ce secret une seule fois par environnement (voir l'en-tête de `20261213120000_appels_edge_functions_par_vault.sql`) :
+
 ```sql
--- Activer l'extension pg_cron (dans le SQL Editor Supabase)
-CREATE EXTENSION IF NOT EXISTS pg_cron;
+SELECT vault.create_secret('<clé service_role>', 'service_role_key', 'Appels pg_net vers les Edge Functions');
+```
 
--- Job 1 : Génération des tâches tous les jours à 5h du matin (UTC)
-SELECT cron.schedule(
-  'daily-task-generation',
-  '0 5 * * *',
-  $$
-  SELECT public.generate_daily_task_instances(id)
-  FROM public.families
-  WHERE id IN (SELECT DISTINCT family_id FROM public.profiles WHERE family_id IS NOT NULL);
-  $$
-);
+Sans ce secret, les appels sont ignorés avec un avertissement. Les fonctions `daily-task-reset` et `task-reminders` répondent `401` à tout appel qui ne porte pas `Authorization: Bearer <clé service_role>` : **n'utilisez jamais la clé anonyme publique pour les déclencher**.
 
--- Job 2 : Rappels de tâches toutes les 15 minutes (appelle l'Edge Function task-reminders)
-SELECT cron.schedule(
-  'task-reminders',
-  '*/15 * * * *',
-  $$
-  SELECT net.http_post(
-    url := 'https://VOTRE_SUPABASE_URL/functions/v1/task-reminders',
-    headers := '{"Content-Type": "application/json", "Authorization": "Bearer VOTRE_ANON_KEY"}'::jsonb
-  );
-  $$
-);
+Pour vérifier que les jobs sont créés :
 
--- Vérifier que les jobs sont bien créés
-SELECT * FROM cron.job;
+```sql
+SELECT jobname, schedule FROM cron.job WHERE jobname IN ('daily-task-reset', 'task-reminders');
 ```
 
 #### Option B : Avec `crontab` Linux (si vous avez un VPS — Option B)
+
+> La clé `service_role` donne tous les droits : stockez-la dans un fichier lisible par vous seul (jamais dans un dépôt). La clé anonyme est refusée (`401`).
 
 ```bash
 crontab -e
 # Ajouter ces lignes :
 
 # Génération des tâches tous les jours à 5h UTC
-0 5 * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/daily-task-reset -H "Authorization: Bearer VOTRE_ANON_KEY" -H "Content-Type: application/json" >> /var/log/cron-tasks.log 2>&1
+0 5 * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/daily-task-reset -H "Authorization: Bearer VOTRE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" >> /var/log/cron-tasks.log 2>&1
 
 # Rappels de tâches toutes les 15 minutes
-*/15 * * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/task-reminders -H "Authorization: Bearer VOTRE_ANON_KEY" -H "Content-Type: application/json" >> /var/log/cron-reminders.log 2>&1
+*/15 * * * * curl -s -X POST https://VOTRE_SUPABASE_URL/functions/v1/task-reminders -H "Authorization: Bearer VOTRE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" >> /var/log/cron-reminders.log 2>&1
 ```
 
 #### Option C : Avec une Azure Function Timer Trigger
@@ -1298,7 +1283,7 @@ module.exports = async function (context, myTimer) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer VOTRE_ANON_KEY',
+      'Authorization': 'Bearer VOTRE_SERVICE_ROLE_KEY',
     },
   };
 
