@@ -23,6 +23,7 @@ import { CURRENCIES, CurrencyCode } from "@/hooks/useCurrency";
 import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useTheme } from "next-themes";
 import { getErrorMessage } from "@/lib/utils";
+import { classifyDeleteAccountError, type DeleteAccountErrorKind } from "@/lib/deleteAccountError";
 
 interface FamilySettings {
   points_to_money_rate: number;
@@ -49,6 +50,12 @@ export default function FamilySettingsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
+
+  // Message traduit et explicite : jamais le texte brut renvoyé par le serveur.
+  const showDeleteAccountError = (kind: DeleteAccountErrorKind) => {
+    toast.error(t("settings.deleteAccountError"), { description: t(`settings.deleteAccountErrors.${kind}`) });
+    setDeleting(false);
+  };
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
@@ -511,26 +518,31 @@ export default function FamilySettingsPage() {
                 setDeleting(true);
                 try {
                   const { data: { session } } = await supabase.auth.getSession();
+                  if (!session?.access_token) {
+                    showDeleteAccountError("unauthorized");
+                    return;
+                  }
                   const res = await fetch(
                     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/delete-account`,
                     {
                       method: "POST",
                       headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${session?.access_token}`,
+                        Authorization: `Bearer ${session.access_token}`,
                       },
                     }
                   );
                   if (!res.ok) {
-                    const data = await res.json();
-                    throw new Error(data.error || "Failed to delete");
+                    // Le corps peut ne pas être du JSON (proxy, panne) : on retombe sur le statut HTTP.
+                    const data: { code?: string } = await res.json().catch(() => ({}));
+                    showDeleteAccountError(classifyDeleteAccountError(res.status, data.code));
+                    return;
                   }
                   toast.success(t("settings.deleteAccountSuccess"));
                   await supabase.auth.signOut();
                   navigate("/");
-                } catch (err) {
-                  toast.error(t("settings.deleteAccountError"), { description: getErrorMessage(err) });
-                  setDeleting(false);
+                } catch {
+                  showDeleteAccountError(classifyDeleteAccountError());
                 }
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
