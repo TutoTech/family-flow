@@ -16,9 +16,10 @@ update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' wh
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1');
 
-insert into public.family_settings (family_id, auto_validate_after_midnight) values
-  ('a0000000-0000-4000-8000-00000000000a', true), ('b0000000-0000-4000-8000-00000000000b', true)
-on conflict (family_id) do update set auto_validate_after_midnight = true;
+-- Jour local du foyer (fuseau fixé explicitement, comme la validation automatique).
+insert into public.family_settings (family_id, auto_validate_after_midnight, timezone) values
+  ('a0000000-0000-4000-8000-00000000000a', true, 'Europe/Paris'), ('b0000000-0000-4000-8000-00000000000b', true, 'Europe/Paris')
+on conflict (family_id) do update set auto_validate_after_midnight = true, timezone = 'Europe/Paris';
 
 -- A : modèle et tâche de la veille assignés au parent PA ; A : tâche normale de l'enfant CA ; B : tâche de CB.
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, created_by_user_id) values
@@ -27,11 +28,11 @@ insert into public.task_templates (id, family_id, assigned_to_user_id, title, du
   ('70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle de CB', '18:00', '00000000-0000-4000-8000-0000000000b1');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status) values
   ('a5000000-0000-4000-8000-0000000000a1', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000a1', current_date - 1, now() - interval '1 day', 'awaiting_validation'),
+   '00000000-0000-4000-8000-0000000000a1', (now() at time zone 'Europe/Paris')::date - 1, now() - interval '1 day', 'awaiting_validation'),
   ('a5000000-0000-4000-8000-0000000000a2', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day', 'awaiting_validation'),
+   '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date - 1, now() - interval '1 day', 'awaiting_validation'),
   ('b5000000-0000-4000-8000-0000000000b1', '70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b',
-   '00000000-0000-4000-8000-0000000000d1', current_date - 1, now() - interval '1 day', 'awaiting_validation');
+   '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Europe/Paris')::date - 1, now() - interval '1 day', 'awaiting_validation');
 
 -- Suppression du parent : sa tâche reste, sans assigné.
 delete from auth.users where id = '00000000-0000-4000-8000-0000000000a1';

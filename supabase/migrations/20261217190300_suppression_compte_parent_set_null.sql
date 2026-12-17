@@ -9,7 +9,7 @@
 -- Verrouillage : DROP NOT NULL est une opération de métadonnées. Les clés étrangères sont recréées en
 -- NOT VALID : aucun balayage des tables d'historique (task_instances, penalties_log…) pendant que le verrou
 -- exclusif est tenu ; l'intégrité était déjà garantie par les anciennes clés. La validation se fait dans la
--- migration suivante (20261217190100), dans une transaction distincte, sans bloquer les écritures.
+-- migration suivante (20261217190400), dans une transaction distincte, sans bloquer les écritures.
 -- lock_timeout : si un verrou n'est pas obtenu en 5 s, la migration échoue proprement (rien n'est appliqué)
 -- au lieu de bloquer les requêtes de l'application en file derrière elle.
 --

@@ -29,7 +29,7 @@ select is((select count(*) from information_schema.columns where table_schema = 
     ('task_evidence_photos', 'uploaded_by_user_id'), ('penalties_log', 'logged_by_parent_id'), ('reward_redemptions', 'approved_by_parent_id'))),
   5::bigint, 'CA-01 : les cinq colonnes sont nullables');
 
--- CA-01 : les cinq clés ont été validées par la migration 20261217190100 (aucune n'est restée NOT VALID).
+-- CA-01 : les cinq clés ont été validées par la migration 20261217190400 (aucune n'est restée NOT VALID).
 select is((select count(*) from pg_constraint where convalidated and conname in (
   'task_templates_created_by_user_id_fkey', 'task_instances_validated_by_user_id_fkey',
   'task_evidence_photos_uploaded_by_user_id_fkey', 'penalties_log_logged_by_parent_id_fkey',

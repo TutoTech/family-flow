@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
+import { dateDuJourDansFuseau, formaterHeureDansFuseau } from "../_shared/fuseau.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +31,7 @@ serve(async (req) => {
     // Get all family settings with their reminder delay
     const { data: familySettings } = await supabase
       .from("family_settings")
-      .select("family_id, tts_delay_minutes");
+      .select("family_id, tts_delay_minutes, timezone");
 
     if (!familySettings || familySettings.length === 0) {
       return new Response(JSON.stringify({ reminders_sent: 0 }), {
@@ -46,7 +47,8 @@ serve(async (req) => {
 
       // Window: tasks due between now and now + delayMinutes
       const windowEnd = new Date(now.getTime() + delayMinutes * 60 * 1000);
-      const today = now.toISOString().split("T")[0];
+      // Jour et heure limite du foyer, dans son fuseau (repli sur Europe/Paris si la valeur est invalide).
+      const today = dateDuJourDansFuseau(fs.timezone, now);
 
       // Find pending tasks due within the reminder window
       const { data: tasks } = await supabase
@@ -62,13 +64,14 @@ serve(async (req) => {
 
       if (!tasks || tasks.length === 0) continue;
 
-      // Check which tasks already have a reminder notification today
+      // Rappels déjà envoyés : fenêtre glissante de 24 h plutôt que « depuis minuit UTC », qui ne coïncide pas
+      // avec le jour du foyer (un rappel envoyé juste avant minuit local serait oublié, ou répété).
       const taskIds = tasks.map((t) => t.id);
       const { data: existingNotifs } = await supabase
         .from("notifications")
         .select("metadata")
         .eq("type", "task_reminder")
-        .gte("created_at", today + "T00:00:00Z");
+        .gte("created_at", new Date(now.getTime() - 86_400_000).toISOString());
 
       const alreadyReminded = new Set(
         (existingNotifs || [])
@@ -91,11 +94,7 @@ serve(async (req) => {
         if (alreadyReminded.has(task.id)) continue;
 
         const taskTitle = titleMap.get(task.task_template_id) || "une tâche";
-        const dueTime = new Date(task.due_at).toLocaleTimeString("fr-FR", {
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "Europe/Paris",
-        });
+        const dueTime = formaterHeureDansFuseau(task.due_at, fs.timezone);
 
         await supabase.from("notifications").insert({
           user_id: task.assigned_to_user_id,

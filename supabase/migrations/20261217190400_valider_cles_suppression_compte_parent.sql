@@ -1,4 +1,4 @@
--- Validation des sept clés étrangères recréées en NOT VALID par 20261217190000 (WORK-455).
+-- Validation des sept clés étrangères recréées en NOT VALID par 20261217190300 (WORK-455).
 -- VALIDATE CONSTRAINT ne prend qu'un verrou SHARE UPDATE EXCLUSIVE : lectures et écritures continuent.
 -- Migration séparée pour que le verrou exclusif de la précédente soit déjà relâché pendant le balayage.
 -- Retour arrière : sans objet (une contrainte validée n'a pas à être « dévalidée »).

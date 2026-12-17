@@ -9,11 +9,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "./useProfileSwitch";
 import { useEffect } from "react";
+import { useFamilyTimezone } from "@/hooks/useFamilyTimezone";
+import { getTodayInTimezone } from "@/lib/timezone";
 
 export function useTodayTasks() {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const familyId = profile?.family_id;
+  // « Aujourd'hui » est le jour du foyer, pas celui de l'UTC : entre minuit et 1 h/2 h à Paris, l'UTC est encore la veille.
+  const { timezone, isLoading: timezoneLoading } = useFamilyTimezone();
+  const today = getTodayInTimezone(timezone);
 
   // Génère les instances de tâches du jour au chargement (via fonction RPC)
   // On attend la fin du RPC avant de rafraîchir la liste pour éviter un race condition
@@ -27,9 +32,9 @@ export function useTodayTasks() {
 
   /** Requête des tâches du jour avec les détails du template et les photos de preuve */
   const tasksQuery = useQuery({
-    queryKey: ["today-tasks", familyId],
+    // Le fuseau fait partie de la clé : un changement de fuseau recharge les tâches même si la date locale reste la même.
+    queryKey: ["today-tasks", familyId, timezone, today],
     queryFn: async () => {
-      const today = new Date().toISOString().split("T")[0];
       const { data, error } = await supabase
         .from("task_instances")
         .select(`
@@ -38,17 +43,16 @@ export function useTodayTasks() {
           evidence:task_evidence_photos(id, storage_key)
         `)
         .eq("family_id", familyId!)
-        // Une tâche dont l'assigné a supprimé son compte est conservée en historique, mais n'est plus actionnable.
-        .not("assigned_to_user_id", "is", null)
         .eq("scheduled_for_date", today);
 
       if (error) throw error;
       
+      // Une tâche dont l'assigné a supprimé son compte est conservée en historique, mais n'est plus actionnable.
       // Tri côté client : d'abord par task_instance.display_order,
       // puis par task_template.display_order, et enfin par heure d'échéance (due_at).
       // Comme la colonne display_order de task_stances vaut 0 par défaut, les éléments non ordonnés
       // manuellement garderont leur ordre de template. S'ils sont réorganisés (0, 1, 2...), cela primera.
-      const sortedData = [...(data || [])].sort((a, b) => {
+      const sortedData = (data || []).filter((tache) => tache.assigned_to_user_id !== null).sort((a, b) => {
         const instOrderA = a.display_order ?? 0;
         const instOrderB = b.display_order ?? 0;
 
@@ -71,7 +75,8 @@ export function useTodayTasks() {
 
       return sortedData;
     },
-    enabled: !!familyId,
+    // On attend le fuseau du foyer pour ne pas interroger un mauvais jour puis recharger.
+    enabled: !!familyId && !timezoneLoading,
   });
 
   /** Mutation pour marquer une tâche comme terminée (avec upload de photo optionnel) */
@@ -292,7 +297,8 @@ export function useTodayTasks() {
 
   return { 
     tasks: tasksQuery.data ?? [], 
-    isLoading: tasksQuery.isLoading, 
+    isLoading: tasksQuery.isLoading || timezoneLoading,
+    timezone,
     completeTask, validateTask, resetTask, skipTask, markNotDone, updateChildTaskColor, reorderDailyTasks
   };
 }

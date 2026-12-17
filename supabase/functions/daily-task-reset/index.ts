@@ -1,6 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
-import { normaliserInstances, preparerPenalitesRetard } from "./logique.ts";
+import {
+  conserverInstancesDHier,
+  listerDatesDHierDistinctes,
+  lireHierParFoyer,
+  normaliserInstances,
+  preparerPenalitesRetard,
+} from "./logique.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,26 +33,34 @@ Deno.serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, cleServiceRole!);
 
     // ── Step 1: Apply overdue penalties on yesterday's uncompleted tasks ──
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
+    // « Hier » se calcule dans le fuseau de chaque foyer : en UTC, un foyer en Europe/Paris verrait encore
+    // « aujourd'hui » comme la veille entre 00:00 et 02:00 heure locale.
+    const maintenant = new Date();
+    // Si la lecture échoue, l'exception part dans le catch ci-dessous (réponse 500) avant toute écriture.
+    const hierParFoyer = await lireHierParFoyer(supabase, maintenant);
 
     // Récupère les instances de tâches non complétées d'hier avec leur config de pénalité
-    const { data: overdueInstances } = await supabase
+    const { data: instancesCandidates } = await supabase
       .from("task_instances")
       .select(`
         id,
         assigned_to_user_id,
         family_id,
         status,
+        scheduled_for_date,
         task_template:task_templates(
           title,
           overdue_penalty_enabled,
           overdue_penalty_points
         )
       `)
-      .eq("scheduled_for_date", yesterdayStr)
+      .in("scheduled_for_date", listerDatesDHierDistinctes(hierParFoyer, maintenant))
       .in("status", ["pending", "late", "skipped"]);
+    const overdueInstances = conserverInstancesDHier(
+      (instancesCandidates ?? []) as { family_id: string; scheduled_for_date: string; id: string; status: string }[],
+      hierParFoyer,
+      maintenant,
+    );
 
     let penaltiesApplied = 0;
 
