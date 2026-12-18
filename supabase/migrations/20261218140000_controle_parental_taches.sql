@@ -77,7 +77,6 @@ DECLARE
   _overdue_points integer;
   _penalty_points integer;
   _rate numeric;
-  _logged_by uuid;
 BEGIN
   IF auth.uid() IS NULL OR public.has_role(auth.uid(), 'parent') THEN
     RETURN NEW;
@@ -103,19 +102,13 @@ BEGIN
   END;
   _rate := COALESCE((SELECT points_to_money_rate FROM public.family_settings WHERE family_id = NEW.family_id), 0.10);
 
-  -- logged_by_parent_id est obligatoire : un parent du foyer, à défaut l'enfant lui-même.
-  SELECT p.user_id INTO _logged_by
-  FROM public.profiles p
-  JOIN public.user_roles ur ON ur.user_id = p.user_id AND ur.role = 'parent'
-  WHERE p.family_id = NEW.family_id
-  ORDER BY p.user_id
-  LIMIT 1;
-
+  -- Pénalité automatique : aucun parent n'est à l'origine de l'action, logged_by_parent_id reste donc NULL
+  -- (colonne nullable depuis 20261217190300) plutôt que d'attribuer l'événement à un parent quelconque.
   INSERT INTO public.penalties_log (
     task_instance_id, child_id, family_id, logged_by_parent_id, points_amount, wallet_amount, custom_title
   )
   VALUES (
-    NEW.id, NEW.assigned_to_user_id, NEW.family_id, COALESCE(_logged_by, NEW.assigned_to_user_id),
+    NEW.id, NEW.assigned_to_user_id, NEW.family_id, NULL,
     _penalty_points, ROUND((_penalty_points * _rate)::numeric, 2), _title
   )
   ON CONFLICT (task_instance_id) WHERE task_instance_id IS NOT NULL DO NOTHING;

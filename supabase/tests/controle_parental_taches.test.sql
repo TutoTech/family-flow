@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(69);
+select plan(70);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -180,6 +180,8 @@ select lives_ok($$update public.task_instances set status = 'not_done', complete
 reset role;
 select is((select count(*)::int from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000010'),
   1, 'CA-11 : une pénalité créée pour l''instance');
+select is((select logged_by_parent_id from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000010'),
+  null, 'CA-11 : pénalité automatique sans parent attribué');
 select is(pg_temp.stats_a(), '(90,4.00,0,1)', 'CA-11 : points et tirelire débités, daily_penalties incrémenté');
 -- Réinitialisation parentale puis seconde tentative : pas de doublon, pas de second débit.
 set local role authenticated;
