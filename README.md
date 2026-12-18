@@ -1206,7 +1206,7 @@ L'application a besoin de **deux jobs CRON** quotidiens :
 
 #### Option A : Avec `pg_cron` (Supabase Cloud ou auto-hébergé)
 
-Les deux tâches sont planifiées par la migration `supabase/migrations/20261217180000_securiser_taches_planifiees_et_penalites.sql`, via `private.invoke_edge_function()` : rien à saisir dans le SQL Editor. La fonction lit la clé `service_role` dans **Vault** ; créez ce secret une seule fois par environnement (voir l'en-tête de `20261213120000_appels_edge_functions_par_vault.sql`) :
+Les deux tâches sont planifiées par la migration `supabase/migrations/20261217180100_securiser_taches_planifiees_et_penalites.sql`, via `private.invoke_edge_function()` : rien à saisir dans le SQL Editor. La fonction lit la clé `service_role` dans **Vault** ; créez ce secret une seule fois par environnement (voir l'en-tête de `20261213120000_appels_edge_functions_par_vault.sql`) :
 
 ```sql
 SELECT vault.create_secret('<clé service_role>', 'service_role_key', 'Appels pg_net vers les Edge Functions');
