@@ -278,7 +278,7 @@
     "deleteChildAccount": "Delete account",
     "deleteChildAccountAria": "Delete {{name}}'s account",
     "deleteChildConfirmTitle": "Delete {{name}}'s account?",
-    "deleteChildConfirmDesc": "This action is permanent. {{name}}'s account, photo, points, badges, savings goals and history will be erased. Household tasks will remain but will no longer be assigned to them.",
+    "deleteChildConfirmDesc": "This action is permanent. {{name}}'s account, photo, points, badges, savings goals, penalties, notifications and history will be erased. Household tasks will remain but will no longer be assigned to them.",
     "deleteChildPinLabel": "Parental PIN (if configured)",
     "deleteChildConfirmButton": "Yes, delete the account",
     "deleteChildSuccess": "{{name}}'s account has been deleted.",

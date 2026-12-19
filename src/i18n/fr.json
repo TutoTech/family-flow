@@ -278,7 +278,7 @@
     "deleteChildAccount": "Supprimer le compte",
     "deleteChildAccountAria": "Supprimer le compte de {{name}}",
     "deleteChildConfirmTitle": "Supprimer le compte de {{name}} ?",
-    "deleteChildConfirmDesc": "Cette action est définitive. Le compte de {{name}}, sa photo, ses points, ses badges, ses objectifs d'épargne et son historique seront effacés. Les tâches du foyer resteront, mais ne lui seront plus attribuées.",
+    "deleteChildConfirmDesc": "Cette action est définitive. Le compte de {{name}}, sa photo, ses points, ses badges, ses objectifs d'épargne, ses pénalités, ses notifications et son historique seront effacés. Les tâches du foyer resteront, mais ne lui seront plus attribuées.",
     "deleteChildPinLabel": "Code PIN parental (si configuré)",
     "deleteChildConfirmButton": "Oui, supprimer le compte",
     "deleteChildSuccess": "Le compte de {{name}} a été supprimé.",

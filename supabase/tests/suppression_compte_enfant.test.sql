@@ -2,7 +2,7 @@
 -- orphelines et limitation des tentatives de PIN parental. Données fictives, annulées en fin de transaction.
 -- Foyer A (…0a, plan payant : deux enfants) : parent PA (…a1), enfants CA1 (…c1, supprimé) et CA2 (…c2). Foyer B (…0b) : parent PB (…b1), enfant CB (…d1).
 begin;
-select plan(38);
+select plan(40);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -36,9 +36,13 @@ insert into public.task_instances (id, task_template_id, family_id, assigned_to_
   ('a5000000-0000-4000-8000-0000000000a5', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day'),
   ('a5000000-0000-4000-8000-0000000000a6', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000c2', current_date, now() + interval '1 day');
+   '00000000-0000-4000-8000-0000000000c2', current_date, now() + interval '1 day'),
+  ('b5000000-0000-4000-8000-0000000000b5', '70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b',
+   '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day');
 insert into public.task_evidence_photos (id, task_instance_id, uploaded_by_user_id, storage_key) values
-  ('a6000000-0000-4000-8000-0000000000a6', 'a5000000-0000-4000-8000-0000000000a5', '00000000-0000-4000-8000-0000000000c1', 'a/photo.jpg');
+  ('a6000000-0000-4000-8000-0000000000a6', 'a5000000-0000-4000-8000-0000000000a5', '00000000-0000-4000-8000-0000000000c1', 'a/photo.jpg'),
+  ('a6000000-0000-4000-8000-0000000000a7', 'a5000000-0000-4000-8000-0000000000a6', '00000000-0000-4000-8000-0000000000c2', 'a/photo-ca2.jpg'),
+  ('b6000000-0000-4000-8000-0000000000b6', 'b5000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000d1', 'b/photo.jpg');
 insert into public.penalties_log (id, family_id, child_id, rule_id, logged_by_parent_id) values
   ('a7000000-0000-4000-8000-0000000000a1', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'e0000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1'),
   ('a7000000-0000-4000-8000-0000000000a2', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c2', 'e0000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1'),
@@ -99,6 +103,15 @@ select is((select count(*) from public.profiles where user_id = '00000000-0000-4
   + (select count(*) from public.penalties_log where child_id = '00000000-0000-4000-8000-0000000000d1')
   + (select count(*) from public.device_tokens where user_id = '00000000-0000-4000-8000-0000000000d1')
   + (select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000d1' and title = 'Pour CB'), 6::bigint, 'CA-10 : foyer B intact');
+
+-- Tâches et photos de preuve hors cible : CA2 (tâche, modèle, photo) et CB (tâche, modèle, photo) sont conservées intactes.
+select is((select count(*) from public.task_instances where id = 'a5000000-0000-4000-8000-0000000000a6' and assigned_to_user_id = '00000000-0000-4000-8000-0000000000c2')
+  + (select count(*) from public.task_evidence_photos where id = 'a6000000-0000-4000-8000-0000000000a7' and uploaded_by_user_id = '00000000-0000-4000-8000-0000000000c2'),
+  2::bigint, 'CA-10 : tâche et photo de preuve de CA2 intactes');
+select is((select count(*) from public.task_templates where id = '70000000-0000-4000-8000-000000000073' and is_active and assigned_to_user_id = '00000000-0000-4000-8000-0000000000d1')
+  + (select count(*) from public.task_instances where id = 'b5000000-0000-4000-8000-0000000000b5' and assigned_to_user_id = '00000000-0000-4000-8000-0000000000d1')
+  + (select count(*) from public.task_evidence_photos where id = 'b6000000-0000-4000-8000-0000000000b6' and uploaded_by_user_id = '00000000-0000-4000-8000-0000000000d1'),
+  3::bigint, 'CA-10 : modèle actif, tâche et photo de preuve de CB intacts');
 
 -- CA-10 : base existante contenant des lignes orphelines. On retire les clés (schéma N-1), on insère les
 -- orphelines, puis on rejoue exactement les deux instructions de la migration.
