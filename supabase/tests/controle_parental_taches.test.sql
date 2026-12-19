@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(70);
+select plan(66);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -73,7 +73,7 @@ $f$;
 
 -- Garde-fous structurels.
 select has_trigger('public', 'task_instances', 'aa_guard_task_instances_update', 'le déclencheur de garde existe');
-select has_trigger('public', 'task_instances', 'on_child_task_not_done', 'le déclencheur de pénalité « Pas fait » existe');
+select hasnt_trigger('public', 'task_instances', 'on_child_task_not_done', 'aucun déclencheur de pénalité enfant');
 
 ---------------------------------------------------------------------------------------------------------------
 -- Session de l'enfant CA.
@@ -170,31 +170,17 @@ select lives_ok($$update public.task_instances set status = 'late' where id = 'a
   'CA-05 : service_role passe une tâche à late');
 reset role;
 
--- CA-11 : « Pas fait » par l'enfant, pénalité automatique unique (10 points, 1,00 € au taux par défaut).
+-- CA-11 : « Pas fait » est réservé aux parents ; la pénalité n'est jamais créée par la base pour un enfant.
 update public.child_stats set current_points = 100, wallet_balance = 5, total_points_earned = 0, daily_penalties = 0
   where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-select lives_ok($$update public.task_instances set status = 'not_done', completed_at = now() where id = 'a5000000-0000-4000-8000-000000000010'$$,
-  'CA-11 : pending → not_done accepté pour l''enfant');
+select throws_ok($$update public.task_instances set status = 'not_done', completed_at = now() where id = 'a5000000-0000-4000-8000-000000000010'$$,
+  '42501', 'task_status_transition_forbidden', 'CA-11 : pending → not_done refusé à l''enfant');
 reset role;
-select is((select count(*)::int from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000010'),
-  1, 'CA-11 : une pénalité créée pour l''instance');
-select is((select logged_by_parent_id from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000010'),
-  null, 'CA-11 : pénalité automatique sans parent attribué');
-select is(pg_temp.stats_a(), '(90,4.00,0,1)', 'CA-11 : points et tirelire débités, daily_penalties incrémenté');
--- Réinitialisation parentale puis seconde tentative : pas de doublon, pas de second débit.
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
-select lives_ok($$update public.task_instances set status = 'pending', completed_at = null where id = 'a5000000-0000-4000-8000-000000000010'$$,
-  'CA-11 : le parent réinitialise');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-select lives_ok($$update public.task_instances set status = 'not_done' where id = 'a5000000-0000-4000-8000-000000000010'$$,
-  'CA-11 : seconde occurrence acceptée');
-reset role;
-select is((select count(*)::int from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000010'),
-  1, 'CA-11 : toujours une seule pénalité');
-select is(pg_temp.stats_a(), '(90,4.00,0,1)', 'CA-11 : pas de second débit');
+select is(pg_temp.statut('10'), 'pending', 'CA-11 : statut inchangé');
+select is(pg_temp.nb_penalites(), 0, 'CA-11 : aucune pénalité créée');
+select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-11 : points et tirelire inchangés');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
 select throws_ok(
@@ -207,7 +193,7 @@ select throws_ok($$update public.task_instances set status = 'pending' where id 
   '42501', 'task_status_transition_forbidden', 'CA-12 : not_done → pending refusé à l''enfant');
 select throws_ok($$update public.task_instances set status = 'validated' where id = 'a5000000-0000-4000-8000-000000000012'$$,
   '42501', 'task_status_transition_forbidden', 'CA-13 : not_done → validated refusé à l''enfant');
--- CA-14 / CA-15 : « Pas fait » n'est permis que depuis pending.
+-- CA-14 / CA-15 : « Pas fait » est refusé à l'enfant depuis rejected et late.
 select throws_ok($$update public.task_instances set status = 'not_done' where id = 'a5000000-0000-4000-8000-000000000014'$$,
   '42501', 'task_status_transition_forbidden', 'CA-14 : rejected → not_done refusé à l''enfant');
 select throws_ok($$update public.task_instances set status = 'not_done' where id = 'a5000000-0000-4000-8000-000000000015'$$,
@@ -215,8 +201,8 @@ select throws_ok($$update public.task_instances set status = 'not_done' where id
 reset role;
 select is(pg_temp.statut('12'), 'not_done', 'CA-12/CA-13 : statut inchangé');
 select is(pg_temp.statut('14') || '/' || pg_temp.statut('15'), 'rejected/late', 'CA-14/CA-15 : statuts inchangés');
-select is(pg_temp.nb_penalites(), 1, 'CA-14/CA-15 : aucune pénalité supplémentaire');
-select is(pg_temp.stats_a(), '(90,4.00,0,1)', 'CA-13 : points et tirelire inchangés');
+select is(pg_temp.nb_penalites(), 0, 'CA-14/CA-15 : aucune pénalité supplémentaire');
+select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-13 : points et tirelire inchangés');
 
 ---------------------------------------------------------------------------------------------------------------
 -- Demandes de récompense.
@@ -238,7 +224,7 @@ select throws_ok($$insert into public.reward_redemptions (reward_id, child_id, s
   '42501', null, 'CA-18 : approved_by_parent_id renseigné refusé');
 reset role;
 select is((select count(*)::int from public.reward_redemptions), 0, 'CA-06/16/17/18 : aucune demande insérée');
-select is(pg_temp.stats_a(), '(90,4.00,0,1)', 'CA-06 : points inchangés');
+select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-06 : points inchangés');
 
 -- CA-07 : demande légitime puis approbation parentale (débit de 80 points).
 set local role authenticated;
@@ -250,7 +236,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c0000000-0000-4000-8000-0000000000c9'$$, 'CA-07 : le parent approuve');
 reset role;
-select is(pg_temp.stats_a(), '(10,4.00,0,1)', 'CA-07 : 80 points débités à l''approbation');
+select is(pg_temp.stats_a(), '(20,5.00,0,0)', 'CA-07 : 80 points débités à l''approbation');
 
 ---------------------------------------------------------------------------------------------------------------
 -- CA-08 : isolation inter-foyers (parent B et enfant B vers le foyer A).
@@ -279,7 +265,7 @@ select throws_ok($$insert into public.reward_redemptions (reward_id, child_id, s
   '42501', null, 'CA-20 : aucune demande de récompense anonyme');
 reset role;
 select is(pg_temp.statut('01'), 'pending', 'CA-19 : statut inchangé');
-select is(pg_temp.stats_a(), '(10,4.00,0,1)', 'CA-19 : points inchangés');
+select is(pg_temp.stats_a(), '(20,5.00,0,0)', 'CA-19 : points inchangés');
 
 select * from finish();
 rollback;

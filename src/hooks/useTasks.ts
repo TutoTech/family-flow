@@ -13,7 +13,7 @@ import { useFamilyTimezone } from "@/hooks/useFamilyTimezone";
 import { getTodayInTimezone } from "@/lib/timezone";
 
 export function useTodayTasks() {
-  const { user, profile, role } = useAuth();
+  const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const familyId = profile?.family_id;
   // « Aujourd'hui » est le jour du foyer, pas celui de l'UTC : entre minuit et 1 h/2 h à Paris, l'UTC est encore la veille.
@@ -192,10 +192,6 @@ export function useTodayTasks() {
         .eq("id", instanceId);
 
       if (updateError) throw updateError;
-
-      // Côté enfant, le déclencheur serveur crée la pénalité (une seule fois par tâche) et débite les points :
-      // un enfant n'écrit ni dans penalties_log ni dans child_stats.
-      if (role !== "parent") return;
 
       // 3. Déterminer le montant de la pénalité (avec fallback sur points_reward)
       const template = instance.task_template as any;

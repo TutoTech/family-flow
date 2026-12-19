@@ -3,8 +3,8 @@
 -- de validation ; la preuve photo est exigée par la base ; une demande de récompense naît toujours « requested ».
 -- Migration additive et idempotente (durcissement, aucune donnée modifiée) : compatible avec la version
 -- précédente de l'application, dont les écritures enfant restent dans les transitions autorisées.
--- Retour arrière : DROP TRIGGER aa_guard_task_instances_update, on_child_task_not_done ; DROP FUNCTION
--- guard_task_instances_update(), handle_child_task_not_done() ; restaurer la clause WITH CHECK de
+-- Retour arrière : DROP TRIGGER aa_guard_task_instances_update ; DROP FUNCTION
+-- guard_task_instances_update() ; restaurer la clause WITH CHECK de
 -- 20261217150000 sur « Children or parents can request redemptions ».
 
 -- 1. Garde des écritures sur task_instances. SECURITY INVOKER volontaire, comme guard_families_plan :
@@ -36,7 +36,7 @@ BEGIN
     IF NOT (
       (OLD.status IN ('pending', 'rejected', 'late') AND NEW.status = 'awaiting_validation')
       OR (OLD.status = 'awaiting_validation' AND NEW.status = 'pending')
-      OR (OLD.status = 'pending' AND NEW.status IN ('skipped', 'not_done'))
+      OR (OLD.status = 'pending' AND NEW.status = 'skipped')
     ) THEN
       RAISE EXCEPTION 'task_status_transition_forbidden' USING ERRCODE = '42501';
     END IF;
@@ -61,74 +61,10 @@ CREATE TRIGGER aa_guard_task_instances_update
   BEFORE UPDATE ON public.task_instances
   FOR EACH ROW EXECUTE FUNCTION public.guard_task_instances_update();
 
--- 2. « Pas fait » côté enfant : la pénalité est créée par le serveur, une seule fois par tâche. L'enfant n'écrit
--- ni dans penalties_log ni dans child_stats (réservés aux parents). Le débit est fait par handle_penalty_logged.
--- Aucun effet pour un parent (l'application gère sa pénalité) ni pour service_role (auth.uid() NULL).
-CREATE OR REPLACE FUNCTION public.handle_child_task_not_done()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  _title text;
-  _points_reward integer;
-  _overdue_enabled boolean;
-  _overdue_points integer;
-  _penalty_points integer;
-  _rate numeric;
-BEGIN
-  IF auth.uid() IS NULL OR public.has_role(auth.uid(), 'parent') THEN
-    RETURN NEW;
-  END IF;
-
-  IF NEW.assigned_to_user_id IS DISTINCT FROM auth.uid()
-     OR public.get_user_family_id(NEW.assigned_to_user_id) IS DISTINCT FROM NEW.family_id THEN
-    RAISE EXCEPTION 'task_instance_forbidden' USING ERRCODE = '42501';
-  END IF;
-
-  SELECT title, points_reward, overdue_penalty_enabled, overdue_penalty_points
-  INTO _title, _points_reward, _overdue_enabled, _overdue_points
-  FROM public.task_templates
-  WHERE id = NEW.task_template_id AND family_id = NEW.family_id;
-
-  IF NOT FOUND THEN
-    RETURN NEW;
-  END IF;
-
-  _penalty_points := CASE
-    WHEN _overdue_enabled AND COALESCE(_overdue_points, 0) > 0 THEN _overdue_points
-    ELSE GREATEST(1, COALESCE(_points_reward, 1))
-  END;
-  _rate := COALESCE((SELECT points_to_money_rate FROM public.family_settings WHERE family_id = NEW.family_id), 0.10);
-
-  -- Pénalité automatique : aucun parent n'est à l'origine de l'action, logged_by_parent_id reste donc NULL
-  -- (colonne nullable depuis 20261217190300) plutôt que d'attribuer l'événement à un parent quelconque.
-  INSERT INTO public.penalties_log (
-    task_instance_id, child_id, family_id, logged_by_parent_id, points_amount, wallet_amount, custom_title
-  )
-  VALUES (
-    NEW.id, NEW.assigned_to_user_id, NEW.family_id, NULL,
-    _penalty_points, ROUND((_penalty_points * _rate)::numeric, 2), _title
-  )
-  ON CONFLICT (task_instance_id) WHERE task_instance_id IS NOT NULL DO NOTHING;
-
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS on_child_task_not_done ON public.task_instances;
-CREATE TRIGGER on_child_task_not_done
-  AFTER UPDATE OF status ON public.task_instances
-  FOR EACH ROW
-  WHEN (OLD.status = 'pending' AND NEW.status = 'not_done')
-  EXECUTE FUNCTION public.handle_child_task_not_done();
-
--- Les fonctions de déclencheur ne sont jamais appelables directement.
+-- La fonction de déclencheur n'est jamais appelable directement.
 REVOKE ALL ON FUNCTION public.guard_task_instances_update() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.handle_child_task_not_done() FROM PUBLIC, anon, authenticated;
 
--- 3. Demandes de récompense : un enfant ne crée qu'une demande « requested », sans approbation renseignée ;
+-- 2. Demandes de récompense : un enfant ne crée qu'une demande « requested », sans approbation renseignée ;
 -- l'approbation passe par la mise à jour réservée aux parents (handle_redemption_approved, en UPDATE).
 ALTER POLICY "Children or parents can request redemptions" ON public.reward_redemptions
 WITH CHECK (
