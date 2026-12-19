@@ -1,4 +1,4 @@
-export type DeleteAccountErrorKind = "unauthorized" | "parentOnly" | "deleteFailed" | "generic";
+export type DeleteAccountErrorKind = "unauthorized" | "parentOnly" | "lastParentWithChildren" | "deleteFailed" | "generic";
 
 /**
  * Classe une réponse d'erreur de l'Edge Function delete-account pour choisir le message affiché.
@@ -8,6 +8,7 @@ export type DeleteAccountErrorKind = "unauthorized" | "parentOnly" | "deleteFail
 export function classifyDeleteAccountError(status?: number, code?: string): DeleteAccountErrorKind {
   if (code === "unauthorized") return "unauthorized";
   if (code === "parent_only") return "parentOnly";
+  if (code === "last_parent_with_children") return "lastParentWithChildren";
   if (code === "delete_failed") return "deleteFailed";
   if (code === undefined) {
     if (status === 401) return "unauthorized";

@@ -608,8 +608,32 @@
     "deleteAccountErrors": {
       "unauthorized": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
       "parentOnly": "Seul un compte parent peut supprimer son compte.",
+      "lastParentWithChildren": "Vous êtes le dernier parent du foyer et des enfants y ont encore un compte : votre compte ne peut pas être supprimé seul. Supprimez plutôt le foyer entier.",
       "deleteFailed": "Votre compte n'a pas pu être supprimé et rien n'a été modifié. Réessayez dans un instant.",
       "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez."
+    },
+    "deleteFamily": "Supprimer le foyer",
+    "deleteFamilyResume": "Reprendre la suppression du foyer",
+    "deleteFamilyDesc": "Supprime définitivement le foyer, tous ses comptes (parents et enfants), leurs données et leurs photos. Cette action est irréversible.",
+    "deleteFamilyConfirmTitle": "Supprimer définitivement le foyer ?",
+    "deleteFamilyConfirmDesc": "Cette action est définitive et ne peut pas être annulée. Le foyer et tous ses comptes parents et enfants seront supprimés, avec leurs tâches, récompenses, règles, pénalités, objectifs d'épargne, badges, notifications, historique, photos de preuve et photos de profil. Vous serez ensuite déconnecté.",
+    "deleteFamilyLastParentNotice": "Vous êtes le dernier parent de ce foyer et des enfants y ont encore un compte : votre compte ne peut pas être supprimé seul, car ces enfants resteraient sans parent. Vous pouvez supprimer tout le foyer à la place.",
+    "deleteFamilyPinLabel": "Code PIN parental",
+    "deleteFamilyConfirmButton": "Oui, supprimer le foyer",
+    "deleteFamilyResumeButton": "Reprendre la suppression",
+    "deleteFamilyProgress": "Suppression en cours… Ne fermez pas cette page, cela peut prendre un moment.",
+    "deleteFamilySuccess": "Le foyer a été supprimé.",
+    "deleteFamilyErrors": {
+      "unauthorized": "Votre session a expiré. Reconnectez-vous, puis réessayez : la suppression reprendra là où elle s'est arrêtée.",
+      "parentOnly": "Seul un parent du foyer peut le supprimer.",
+      "notInFamily": "Vous n'appartenez à aucun foyer : rien n'a été supprimé.",
+      "invalidPin": "Code PIN incorrect. Saisissez le code PIN parental, puis réessayez.",
+      "pinRateLimited": "Trop de tentatives de code PIN. Patientez 15 minutes avant de réessayer.",
+      "deletionInProgress": "Une suppression de ce foyer a déjà été lancée par un autre parent : elle seule peut la reprendre.",
+      "deletionBusy": "Le foyer est momentanément occupé (envoi de photo en cours). Réessayez dans quelques secondes.",
+      "storageCleanupFailed": "Les photos du foyer n'ont pas pu être toutes supprimées et les comptes sont conservés. Réessayez : la suppression reprendra là où elle s'est arrêtée.",
+      "deleteFailed": "La suppression du foyer n'est pas terminée. Réessayez : elle reprendra là où elle s'est arrêtée.",
+      "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez : la suppression reprendra là où elle s'est arrêtée."
     },
     "typeConfirm": "Tapez SUPPRIMER pour confirmer",
     "confirmWord": "SUPPRIMER"

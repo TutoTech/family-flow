@@ -608,8 +608,32 @@
     "deleteAccountErrors": {
       "unauthorized": "Your session has expired. Sign in again, then try again.",
       "parentOnly": "Only a parent account can delete its account.",
+      "lastParentWithChildren": "You are the last parent of the household and children still have an account in it, so your account cannot be deleted on its own. Delete the whole household instead.",
       "deleteFailed": "Your account could not be deleted and nothing was changed. Please try again in a moment.",
       "generic": "Something went wrong. Check your connection and try again."
+    },
+    "deleteFamily": "Delete household",
+    "deleteFamilyResume": "Resume household deletion",
+    "deleteFamilyDesc": "Permanently deletes the household, all its accounts (parents and children), their data and their photos. This cannot be undone.",
+    "deleteFamilyConfirmTitle": "Permanently delete the household?",
+    "deleteFamilyConfirmDesc": "This is permanent and cannot be undone. The household and all its parent and child accounts will be deleted, along with their tasks, rewards, rules, penalties, savings goals, badges, notifications, history, proof photos and profile pictures. You will then be signed out.",
+    "deleteFamilyLastParentNotice": "You are the last parent of this household and children still have an account in it, so your account cannot be deleted on its own: those children would be left without a parent. You can delete the whole household instead.",
+    "deleteFamilyPinLabel": "Parental PIN",
+    "deleteFamilyConfirmButton": "Yes, delete the household",
+    "deleteFamilyResumeButton": "Resume deletion",
+    "deleteFamilyProgress": "Deletion in progress… Please keep this page open, it may take a moment.",
+    "deleteFamilySuccess": "The household has been deleted.",
+    "deleteFamilyErrors": {
+      "unauthorized": "Your session has expired. Sign in again, then try again: the deletion will resume where it stopped.",
+      "parentOnly": "Only a parent of the household can delete it.",
+      "notInFamily": "You do not belong to any household: nothing was deleted.",
+      "invalidPin": "Incorrect PIN. Enter the parental PIN, then try again.",
+      "pinRateLimited": "Too many PIN attempts. Wait 15 minutes before trying again.",
+      "deletionInProgress": "A deletion of this household was already started by another parent: only they can resume it.",
+      "deletionBusy": "The household is briefly busy (a photo upload is in progress). Try again in a few seconds.",
+      "storageCleanupFailed": "Not all household photos could be deleted and the accounts were kept. Try again: the deletion will resume where it stopped.",
+      "deleteFailed": "The household deletion is not finished. Try again: it will resume where it stopped.",
+      "generic": "Something went wrong. Check your connection and try again: the deletion will resume where it stopped."
     },
     "typeConfirm": "Type DELETE to confirm",
     "confirmWord": "DELETE"

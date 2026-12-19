@@ -3,7 +3,7 @@ import { classifyDeleteAccountError } from "@/lib/deleteAccountError";
 import fr from "@/i18n/fr.json";
 import en from "@/i18n/en.json";
 
-const KINDS = ["unauthorized", "parentOnly", "deleteFailed", "generic"] as const;
+const KINDS = ["unauthorized", "parentOnly", "lastParentWithChildren", "deleteFailed", "generic"] as const;
 
 describe("classifyDeleteAccountError", () => {
   it("401 / unauthorized : session expirée", () => {
@@ -12,6 +12,12 @@ describe("classifyDeleteAccountError", () => {
 
   it("403 / parent_only : compte non parent", () => {
     expect(classifyDeleteAccountError(403, "parent_only")).toBe("parentOnly");
+  });
+
+  it("lastParentWithChildren : 409 / last_parent_with_children", () => {
+    expect(classifyDeleteAccountError(409, "last_parent_with_children")).toBe("lastParentWithChildren");
+    // Le code prime : sans lui, un 409 reste une erreur générique.
+    expect(classifyDeleteAccountError(409, undefined)).toBe("generic");
   });
 
   it("500 / delete_failed : échec de la suppression", () => {
