@@ -1,6 +1,6 @@
 # AGENTS.md — Contrat de développement de Stop Repeat (`family-flow`)
 
-> **Source unique de vérité** pour tous les agents IA (`Lead-Architect-Web`, `Builder-Web`, `Reviewer-Web`, `Sentinel-QA` ou tout agent local) et les humains travaillant sur `TutoTech/family-flow`.
+> **Source unique de vérité** pour tous les agents IA (`Architecte-StopRepeat`, `Codeur-StopRepeat`, `Relecteur-StopRepeat`, `Gardien-Securite`, `Livreur`, `Sentinelle` ou tout agent local) et les humains travaillant sur `TutoTech/family-flow`.
 >
 > **Règles d'or :**
 > 1. **Toujours en français** : messages de commit, titres et descriptions de PR, commentaires de revue, commentaires de code ajoutés (expliquer **pourquoi**, pas **quoi**) et documentation.
