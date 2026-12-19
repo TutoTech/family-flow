@@ -247,6 +247,7 @@
     "joinWithCode": "Rejoindre avec un code",
     "memberCount": "{{count}} membre",
     "memberCount_plural": "{{count}} membres",
+    "copyInviteCode": "Copier le code d'invitation",
     "inviteCodeCopied": "Code d'invitation copié dans le presse-papiers.",
     "createTitle": "Créer un foyer",
     "createDesc": "Donnez un nom à votre foyer familial. Vous pourrez ensuite inviter des membres.",
@@ -273,7 +274,26 @@
     "resetChildPasswordButton": "Réinitialiser",
     "resetChildPasswordSuccess": "Mot de passe réinitialisé !",
     "resetChildPasswordSuccessDesc": "Le nouveau mot de passe de {{name}} a été enregistré.",
-    "resetChildPasswordError": "Erreur lors de la réinitialisation du mot de passe."
+    "resetChildPasswordError": "Erreur lors de la réinitialisation du mot de passe.",
+    "deleteChildAccount": "Supprimer le compte",
+    "deleteChildAccountAria": "Supprimer le compte de {{name}}",
+    "deleteChildConfirmTitle": "Supprimer le compte de {{name}} ?",
+    "deleteChildConfirmDesc": "Cette action est définitive. Le compte de {{name}}, sa photo, ses points, ses badges, ses objectifs d'épargne et son historique seront effacés. Les tâches du foyer resteront, mais ne lui seront plus attribuées.",
+    "deleteChildPinLabel": "Code PIN parental (si configuré)",
+    "deleteChildConfirmButton": "Oui, supprimer le compte",
+    "deleteChildSuccess": "Le compte de {{name}} a été supprimé.",
+    "deleteChildError": "Suppression impossible",
+    "deleteChildErrors": {
+      "unauthorized": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+      "parentOnly": "Seul un parent du foyer peut supprimer le compte d'un enfant.",
+      "notSameFamily": "Ce compte n'appartient pas à votre foyer : rien n'a été supprimé.",
+      "targetNotChild": "Seul un compte enfant peut être supprimé ici.",
+      "invalidPin": "Code PIN incorrect. Saisissez le code PIN parental, puis réessayez.",
+      "pinRateLimited": "Trop de tentatives de code PIN. Patientez 15 minutes avant de réessayer.",
+      "storageCleanupFailed": "La photo du compte n'a pas pu être supprimée et le compte est conservé. Réessayez dans un instant.",
+      "deleteFailed": "Le compte n'a pas pu être supprimé. Réessayez dans un instant.",
+      "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez."
+    }
   },
   "taskList": {
     "todayTasks": "Tâches du jour",

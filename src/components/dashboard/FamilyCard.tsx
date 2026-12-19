@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +17,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Copy, Check, UserPlus, Home, KeyRound } from "lucide-react";
+import { Users, Copy, Check, UserPlus, Home, KeyRound, Trash2 } from "lucide-react";
 import CreateFamilyDialog from "./CreateFamilyDialog";
 import JoinFamilyDialog from "./JoinFamilyDialog";
 import ResetChildPasswordDialog from "./ResetChildPasswordDialog";
+import DeleteChildAccountDialog from "./DeleteChildAccountDialog";
+
+// Données mises en cache qui dépendent d'un enfant : à recharger après sa suppression.
+const CHILD_DEPENDENT_QUERY_KEYS = [
+  "family-members", "family-children", "family-stats", "today-tasks", "task-templates", "calendar-tasks",
+  "penalties", "child-penalties", "recent-penalties", "activity-history", "weekly-stats", "reward-redemptions",
+  "redemptions", "pending-redemptions", "savings-goals", "child-stats", "child-badges",
+];
 
 interface FamilyMember {
   user_id: string;
@@ -31,7 +40,8 @@ interface FamilyMember {
 export default function FamilyCard() {
   const { t } = useTranslation();
   const { user, profile, role: currentUserRole } = useAuth();
-  const { activeProfile } = useProfileSwitch();
+  const { activeProfile, isImpersonating } = useProfileSwitch();
+  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [family, setFamily] = useState<{ id: string; name: string; invite_code: string } | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -40,6 +50,7 @@ export default function FamilyCard() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const fetchFamily = async () => {
     if (!profile?.family_id) {
@@ -74,6 +85,11 @@ export default function FamilyCard() {
   useEffect(() => {
     fetchFamily();
   }, [profile?.family_id]);
+
+  const handleChildDeleted = () => {
+    void fetchFamily();
+    CHILD_DEPENDENT_QUERY_KEYS.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+  };
 
   const handleRefresh = () => {
     window.location.reload();
@@ -139,7 +155,7 @@ export default function FamilyCard() {
             <code className="bg-muted px-3 py-1 rounded-md text-sm font-mono tracking-wider">
               {family?.invite_code}
             </code>
-            <Button variant="ghost" size="icon" onClick={copyCode} className="h-8 w-8">
+            <Button variant="ghost" size="icon" onClick={copyCode} className="h-8 w-8" aria-label={t("family.copyInviteCode")}>
               {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
@@ -149,34 +165,47 @@ export default function FamilyCard() {
             <p className="text-sm text-muted-foreground">
               {t("family.memberCount", { count: members.length })}
             </p>
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               {members.map((member) => (
                 <div
                   key={member.user_id}
-                  className="flex items-center gap-3 p-2 rounded-lg bg-muted/50"
+                  className="flex items-center gap-2 p-2 rounded-lg bg-muted/50"
                 >
-                  <Avatar className="h-8 w-8">
+                  <Avatar className="h-8 w-8 shrink-0">
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
                       {member.name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm font-medium text-foreground flex-1">{member.name}</span>
-                  <Badge variant={member.role === "parent" ? "default" : "secondary"} className="text-xs">
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground flex-1">{member.name}</span>
+                  <Badge variant={member.role === "parent" ? "default" : "secondary"} className="shrink-0 text-xs">
                     {member.role === "parent" ? t("common.parent") : t("common.child")}
                   </Badge>
                   {member.user_id === activeProfile?.userId && (
-                    <Badge variant="outline" className="text-xs">{t("common.you")}</Badge>
+                    <Badge variant="outline" className="shrink-0 text-xs">{t("common.you")}</Badge>
                   )}
                   {/* Bouton reset mot de passe visible uniquement pour les parents sur les comptes enfants */}
                   {currentUserRole === "parent" && member.role === "child" && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-primary"
+                      className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary"
                       title={t("family.resetChildPassword")}
                       onClick={() => setResetTarget({ id: member.user_id, name: member.name })}
                     >
                       <KeyRound className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {/* Suppression définitive : parent uniquement, jamais depuis la vue d'un enfant impersoné */}
+                  {currentUserRole === "parent" && !isImpersonating && member.role === "child" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                      aria-label={t("family.deleteChildAccountAria", { name: member.name })}
+                      title={t("family.deleteChildAccount")}
+                      onClick={() => setDeleteTarget({ id: member.user_id, name: member.name })}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -185,6 +214,16 @@ export default function FamilyCard() {
           </div>
         </CardContent>
       </Card>
+
+      {deleteTarget && (
+        <DeleteChildAccountDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+          childId={deleteTarget.id}
+          childName={deleteTarget.name}
+          onDeleted={handleChildDeleted}
+        />
+      )}
 
       {resetTarget && (
         <ResetChildPasswordDialog
