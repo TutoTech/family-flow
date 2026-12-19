@@ -223,7 +223,7 @@ select lives_ok($$update public.task_instances set status = 'validated' where id
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
 select lives_ok($$insert into public.reward_redemptions (reward_id, child_id)
   values ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$, 'CA-07 : demande de l''enfant A pour son foyer');
-select lives_ok($$update public.task_instances set status = 'done' where id = 'a5000000-0000-4000-8000-0000000000a5'$$,
+select lives_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-0000000000a5'$$,
   'CA-07 : l''enfant A met à jour sa tâche');
 reset role;
 -- 100 + 50 (ajustement) − 30 (règle) − 0 (personnalisée sans montant) + 10 (tâche) − 80 (récompense) = 50.
