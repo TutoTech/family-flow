@@ -21,7 +21,9 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.assigned_to_user_id IS DISTINCT FROM OLD.assigned_to_user_id
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at
+     OR NEW.assigned_to_user_id IS DISTINCT FROM OLD.assigned_to_user_id
      OR NEW.family_id IS DISTINCT FROM OLD.family_id
      OR NEW.task_template_id IS DISTINCT FROM OLD.task_template_id
      OR NEW.validated_by_user_id IS DISTINCT FROM OLD.validated_by_user_id
@@ -32,13 +34,27 @@ BEGIN
     RAISE EXCEPTION 'task_instance_forbidden' USING ERRCODE = '42501';
   END IF;
 
+  -- La date de réalisation ne change qu'avec une transition de statut autorisée.
+  IF NEW.completed_at IS DISTINCT FROM OLD.completed_at AND NEW.status IS NOT DISTINCT FROM OLD.status THEN
+    RAISE EXCEPTION 'task_instance_forbidden' USING ERRCODE = '42501';
+  END IF;
+
   IF NEW.status IS DISTINCT FROM OLD.status THEN
     IF NOT (
-      (OLD.status IN ('pending', 'rejected', 'late') AND NEW.status = 'awaiting_validation')
+      (OLD.status IN ('pending', 'rejected') AND NEW.status = 'awaiting_validation')
       OR (OLD.status = 'awaiting_validation' AND NEW.status = 'pending')
       OR (OLD.status = 'pending' AND NEW.status = 'skipped')
     ) THEN
       RAISE EXCEPTION 'task_status_transition_forbidden' USING ERRCODE = '42501';
+    END IF;
+
+    -- Une tâche d'un jour passé ne se soumet plus : la validation automatique après minuit validerait sans parent
+    -- toute tâche « en attente de validation » antérieure au jour local du foyer (même expression que
+    -- auto_validate_pending_tasks).
+    IF NEW.status = 'awaiting_validation'
+       AND NEW.scheduled_for_date < (now() AT TIME ZONE COALESCE(
+         (SELECT fs.timezone FROM public.family_settings fs WHERE fs.family_id = NEW.family_id), 'Europe/Paris'))::date THEN
+      RAISE EXCEPTION 'task_date_passed' USING ERRCODE = '42501';
     END IF;
 
     IF NEW.status = 'awaiting_validation'

@@ -3,7 +3,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(66);
+select plan(75);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -22,29 +22,36 @@ insert into public.task_templates (id, family_id, assigned_to_user_id, title, du
   ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
   ('70000000-0000-4000-8000-000000000073', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A photo', '18:00', 10, true, '00000000-0000-4000-8000-0000000000a1'),
   ('70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle B', '18:00', 10, false, '00000000-0000-4000-8000-0000000000b1');
+-- Jour local du foyer A : fuseau fixé explicitement, comme la validation automatique après minuit.
+insert into public.family_settings (family_id, auto_validate_after_midnight, timezone) values
+  ('a0000000-0000-4000-8000-00000000000a', true, 'Europe/Paris')
+on conflict (family_id) do update set auto_validate_after_midnight = true, timezone = 'Europe/Paris';
 insert into public.rewards (id, family_id, title, cost_points) values
   ('f0000000-0000-4000-8000-0000000000f1', 'a0000000-0000-4000-8000-00000000000a', 'Récompense A', 80);
 
 -- Instances de l'enfant CA (foyer A), une par scénario : suffixe = numéro du scénario.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status)
 select ('a5000000-0000-4000-8000-0000000000' || k)::uuid, t::uuid, 'a0000000-0000-4000-8000-00000000000a',
-  '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day', s::task_status
+  '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date - j, now() + interval '1 day', s::task_status
 from (values
-  ('01', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('02', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('03', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('04', '70000000-0000-4000-8000-000000000071', 'rejected'),
-  ('05', '70000000-0000-4000-8000-000000000071', 'late'),
-  ('06', '70000000-0000-4000-8000-000000000073', 'pending'),
-  ('07', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('08', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('09', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('10', '70000000-0000-4000-8000-000000000071', 'pending'),
-  ('12', '70000000-0000-4000-8000-000000000071', 'not_done'),
-  ('14', '70000000-0000-4000-8000-000000000071', 'rejected'),
-  ('15', '70000000-0000-4000-8000-000000000071', 'late'),
-  ('16', '70000000-0000-4000-8000-000000000071', 'validated')
-) i(k, t, s);
+  ('01', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('02', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('03', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('04', '70000000-0000-4000-8000-000000000071', 'rejected', 0),
+  ('05', '70000000-0000-4000-8000-000000000071', 'late', 0),
+  ('06', '70000000-0000-4000-8000-000000000073', 'pending', 0),
+  ('07', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('08', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('09', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('10', '70000000-0000-4000-8000-000000000071', 'pending', 0),
+  ('12', '70000000-0000-4000-8000-000000000071', 'not_done', 0),
+  ('14', '70000000-0000-4000-8000-000000000071', 'rejected', 0),
+  ('15', '70000000-0000-4000-8000-000000000071', 'late', 0),
+  ('16', '70000000-0000-4000-8000-000000000071', 'validated', 0),
+  ('17', '70000000-0000-4000-8000-000000000071', 'rejected', 1),
+  ('18', '70000000-0000-4000-8000-000000000071', 'pending', 3),
+  ('19', '70000000-0000-4000-8000-000000000071', 'late', 30)
+) i(k, t, s, j);
 update public.child_stats set current_points = 100, wallet_balance = 5, total_points_earned = 0, daily_penalties = 0
   where child_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1');
 
@@ -112,6 +119,12 @@ select throws_ok($$update public.task_instances set due_at = now() + interval '9
   '42501', 'task_instance_forbidden', 'CA-02 : due_at protégé');
 select throws_ok($$update public.task_instances set display_order = 99 where id = 'a5000000-0000-4000-8000-000000000002'$$,
   '42501', 'task_instance_forbidden', 'CA-02 : display_order protégé');
+select throws_ok($$update public.task_instances set id = 'a5000000-0000-4000-8000-0000000000f2' where id = 'a5000000-0000-4000-8000-000000000002'$$,
+  '42501', 'task_instance_forbidden', 'CA-02 : id protégé');
+select throws_ok($$update public.task_instances set created_at = now() - interval '9 days' where id = 'a5000000-0000-4000-8000-000000000002'$$,
+  '42501', 'task_instance_forbidden', 'CA-02 : created_at protégé');
+select throws_ok($$update public.task_instances set completed_at = now() where id = 'a5000000-0000-4000-8000-000000000002'$$,
+  '42501', 'task_instance_forbidden', 'CA-02 : completed_at seul (sans transition de statut) refusé');
 reset role;
 select is((select row(assigned_to_user_id, family_id, task_template_id, validated_by_user_id, validated_at, display_order)::text
     from public.task_instances where id = 'a5000000-0000-4000-8000-000000000002'),
@@ -127,12 +140,30 @@ select lives_ok($$update public.task_instances set status = 'pending', completed
   'CA-03 : awaiting_validation → pending');
 select lives_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000004'$$,
   'CA-03 : rejected → awaiting_validation');
-select lives_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000005'$$,
-  'CA-03 : late → awaiting_validation');
 select lives_ok($$update public.task_instances set status = 'skipped' where id = 'a5000000-0000-4000-8000-000000000003'$$,
   'CA-03 : pending → skipped');
 reset role;
 select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-03 : points et tirelire inchangés');
+
+-- CA-22 : pas de soumission d'une tâche en retard ni d'un jour passé (la validation automatique après minuit,
+-- activée sur le foyer, validerait sinon sans parent). Le jour même reste accepté (CA-03).
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000005'$$,
+  '42501', 'task_status_transition_forbidden', 'CA-22 : late → awaiting_validation refusé');
+select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000019'$$,
+  '42501', 'task_status_transition_forbidden', 'CA-22 : late d''un jour passé → awaiting_validation refusé');
+select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000017'$$,
+  '42501', 'task_date_passed', 'CA-22 : rejected de la veille → awaiting_validation refusé');
+select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000018'$$,
+  '42501', 'task_date_passed', 'CA-22 : pending d''un jour passé → awaiting_validation refusé');
+reset role;
+set local role service_role;
+select lives_ok($$select public.auto_validate_pending_tasks()$$, 'CA-22 : la validation automatique s''exécute');
+reset role;
+select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-22 : points et tirelire inchangés après validation automatique');
+select is(pg_temp.statut('04') || '/' || pg_temp.statut('17') || '/' || pg_temp.statut('18'), 'awaiting_validation/rejected/pending',
+  'CA-22 : seule la tâche du jour est en attente, les autres restent inchangées');
 
 -- CA-04 : preuve photo contrôlée par le serveur.
 set local role authenticated;
