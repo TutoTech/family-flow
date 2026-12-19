@@ -247,6 +247,7 @@
     "joinWithCode": "Join with a code",
     "memberCount": "{{count}} member",
     "memberCount_plural": "{{count}} members",
+    "copyInviteCode": "Copy the invite code",
     "inviteCodeCopied": "Invite code copied to clipboard.",
     "createTitle": "Create a household",
     "createDesc": "Give your family household a name. You can then invite members.",
@@ -273,7 +274,26 @@
     "resetChildPasswordButton": "Reset",
     "resetChildPasswordSuccess": "Password reset!",
     "resetChildPasswordSuccessDesc": "{{name}}'s new password has been saved.",
-    "resetChildPasswordError": "Error resetting the password."
+    "resetChildPasswordError": "Error resetting the password.",
+    "deleteChildAccount": "Delete account",
+    "deleteChildAccountAria": "Delete {{name}}'s account",
+    "deleteChildConfirmTitle": "Delete {{name}}'s account?",
+    "deleteChildConfirmDesc": "This action is permanent. {{name}}'s account, photo, points, badges, savings goals, penalties, notifications and history will be erased. Household tasks will remain but will no longer be assigned to them.",
+    "deleteChildPinLabel": "Parental PIN (if configured)",
+    "deleteChildConfirmButton": "Yes, delete the account",
+    "deleteChildSuccess": "{{name}}'s account has been deleted.",
+    "deleteChildError": "Deletion failed",
+    "deleteChildErrors": {
+      "unauthorized": "Your session has expired. Sign in again, then try again.",
+      "parentOnly": "Only a parent in the household can delete a child account.",
+      "notSameFamily": "This account does not belong to your household: nothing was deleted.",
+      "targetNotChild": "Only a child account can be deleted here.",
+      "invalidPin": "Incorrect PIN. Enter the parental PIN, then try again.",
+      "pinRateLimited": "Too many PIN attempts. Wait 15 minutes before trying again.",
+      "storageCleanupFailed": "The account photo could not be removed and the account was kept. Please try again in a moment.",
+      "deleteFailed": "The account could not be deleted. Please try again in a moment.",
+      "generic": "Something went wrong. Check your connection and try again."
+    }
   },
   "taskList": {
     "todayTasks": "Today's tasks",
