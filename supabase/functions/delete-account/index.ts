@@ -25,6 +25,13 @@ Deno.serve((req) =>
             }),
           }),
         }),
+        familyRoles: async (familyId: string) => {
+          // Deux lectures bornées au foyer de l'appelant : ses membres, puis leurs rôles.
+          const { data: members, error: membersError } = await admin.from("profiles").select("user_id").eq("family_id", familyId);
+          if (membersError || !members) return { data: null, error: membersError ?? new Error("members") };
+          const { data, error } = await admin.from("user_roles").select("role").in("user_id", members.map((m) => m.user_id));
+          return { data, error };
+        },
         auth: { admin: { deleteUser: (userId: string) => admin.auth.admin.deleteUser(userId) } },
       },
     };
