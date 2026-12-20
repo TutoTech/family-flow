@@ -6,13 +6,13 @@ const PrivacyPolicy = () => {
   const { t } = useTranslation();
   return (
     <div className="min-h-screen bg-background">
-      <div className="container max-w-3xl mx-auto py-16 px-6">
+      <main className="container max-w-3xl mx-auto py-16 px-6">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8">
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           {t("common.back")}
         </Link>
         <h1 className="text-3xl font-extrabold font-display text-foreground mb-2">{t("legal.privacyTitle")}</h1>
-        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour : [JJ/MM/AAAA]</p>
+        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour&nbsp;: 20/12/2026</p>
 
         <div className="space-y-8 text-foreground font-body leading-relaxed">
           <section>
@@ -84,26 +84,35 @@ const PrivacyPolicy = () => {
           <section>
             <h2 className="text-xl font-bold font-display mb-3">8. Durée de conservation</h2>
             <ul className="list-disc pl-6 space-y-2">
-              <li><strong>Données de compte</strong> : conservées pendant toute la durée d'utilisation du service, puis supprimées dans un délai de 30 jours après la suppression du compte.</li>
-              <li><strong>Photos de preuve</strong> : conservées pendant la durée configurée par le parent dans les paramètres du foyer (par défaut : [30] jours), puis supprimées automatiquement.</li>
-              <li><strong>Données de facturation</strong> : conservées pendant 10 ans conformément aux obligations comptables françaises.</li>
-              <li><strong>Données techniques (logs)</strong> : conservées pendant 12 mois maximum.</li>
+              <li><strong>Données de compte et de foyer</strong>&nbsp;: conservées pendant toute la durée d'utilisation du service, puis supprimées immédiatement lors de la suppression d'un compte enfant, de votre compte parent ou du foyer complet (hors données soumises à obligation légale).</li>
+              <li><strong>Photos de preuve</strong>&nbsp;: conservées pendant la durée configurée par le parent dans les paramètres du foyer (<strong>7 jours par défaut</strong>, paramétrable de <strong>1 à 30 jours</strong>), puis supprimées automatiquement.</li>
+              <li><strong>Notifications lues</strong>&nbsp;: conservées pendant la durée configurée par le parent (<strong>30 jours par défaut</strong>, paramétrable de <strong>7 à 90 jours</strong>), puis purgées automatiquement chaque jour. Les notifications non lues ne sont pas supprimées par cette purge.</li>
+              <li><strong>Historique d'activité</strong> (tâches passées, pénalités, ajustements manuels et échanges de récompenses terminés)&nbsp;: conservé pendant la durée configurée par le parent (<strong>365 jours par défaut</strong>, paramétrable de <strong>90 à 730 jours</strong>), puis purgé automatiquement chaque jour.</li>
+              <li><strong>Soldes, tirelires et badges des enfants</strong>&nbsp;: les soldes actuels de points, la tirelire, les séries et les badges obtenus par les enfants sont conservés tant que le compte enfant est actif, indépendamment de la purge de l'historique.</li>
+              <li><strong>Données de facturation</strong>&nbsp;: conservées pendant 10 ans conformément aux obligations comptables françaises.</li>
+              <li><strong>Données techniques (logs)</strong>&nbsp;: conservées pendant 12 mois maximum.</li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-xl font-bold font-display mb-3">9. Vos droits</h2>
-            <p>Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits suivants :</p>
+            <p>Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits suivants&nbsp;:</p>
             <ul className="list-disc pl-6 space-y-2 mt-3">
-              <li><strong>Droit d'accès</strong> : obtenir une copie de vos données personnelles.</li>
-              <li><strong>Droit de rectification</strong> : corriger des données inexactes ou incomplètes.</li>
-              <li><strong>Droit à l'effacement</strong> : demander la suppression de vos données.</li>
-              <li><strong>Droit à la portabilité</strong> : recevoir vos données dans un format structuré et lisible par machine.</li>
-              <li><strong>Droit d'opposition</strong> : vous opposer au traitement de vos données pour des motifs légitimes.</li>
-              <li><strong>Droit à la limitation</strong> : demander la limitation du traitement dans certains cas.</li>
-              <li><strong>Droit de retirer votre consentement</strong> : à tout moment, sans affecter la licéité du traitement antérieur.</li>
+              <li><strong>Droit d'accès</strong>&nbsp;: obtenir une copie de vos données personnelles.</li>
+              <li><strong>Droit de rectification</strong>&nbsp;: corriger des données inexactes ou incomplètes.</li>
+              <li><strong>Droit à l'effacement</strong>&nbsp;: demander la suppression de vos données.</li>
+              <li><strong>Droit à la portabilité</strong>&nbsp;: recevoir vos données dans un format structuré et lisible par machine.</li>
+              <li><strong>Droit d'opposition</strong>&nbsp;: vous opposer au traitement de vos données pour des motifs légitimes.</li>
+              <li><strong>Droit à la limitation</strong>&nbsp;: demander la limitation du traitement dans certains cas.</li>
+              <li><strong>Droit de retirer votre consentement</strong>&nbsp;: à tout moment, sans affecter la licéité du traitement antérieur.</li>
             </ul>
-            <p className="mt-3">Pour exercer ces droits, contactez-nous à : <strong>[dpo@stoprepeat.fr]</strong></p>
+            <p className="mt-4">Un parent peut exercer directement ses principaux droits en libre-service dans l'application&nbsp;:</p>
+            <ul className="list-disc pl-6 space-y-2 mt-2">
+              <li><strong>Export des données du foyer (accès et portabilité)</strong>&nbsp;: un parent peut télécharger à tout moment une archive JSON complète des données du foyer depuis «&nbsp;Paramètres du foyer&nbsp;» (hors mots de passe et codes PIN).</li>
+              <li><strong>Suppression d'un compte enfant</strong>&nbsp;: un parent peut supprimer définitivement le compte d'un enfant, ses données et son avatar depuis la carte Famille du tableau de bord.</li>
+              <li><strong>Suppression du compte parent ou du foyer complet</strong>&nbsp;: un parent peut supprimer son propre compte ou l'intégralité du foyer (tous les comptes parents et enfants, données et photos) depuis «&nbsp;Paramètres du foyer&nbsp;». Lorsque le dernier parent d'un foyer comprenant des enfants souhaite partir, la suppression complète du foyer est proposée afin de ne laisser aucun compte enfant sans responsable.</li>
+            </ul>
+            <p className="mt-3">Pour exercer ces droits ou pour toute autre demande, contactez-nous à&nbsp;: <strong>[dpo@stoprepeat.fr]</strong></p>
             <p className="mt-2">Nous nous engageons à répondre dans un délai d'un mois. En cas de demande complexe, ce délai peut être prolongé de deux mois.</p>
           </section>
 
@@ -126,7 +135,7 @@ const PrivacyPolicy = () => {
               <li>Communications chiffrées (HTTPS/TLS)</li>
               <li>Contrôle d'accès par rôles (Row Level Security)</li>
               <li>Authentification sécurisée avec tokens JWT</li>
-              <li>Suppression automatique des photos de preuve selon la politique de rétention</li>
+              <li>Purge automatique quotidienne des photos de preuve, notifications lues et historiques expirés selon les durées choisies par le foyer</li>
             </ul>
           </section>
 
@@ -147,7 +156,7 @@ const PrivacyPolicy = () => {
             <p>Pour toute question relative à cette politique de confidentialité : <strong>[dpo@stoprepeat.fr]</strong></p>
           </section>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
