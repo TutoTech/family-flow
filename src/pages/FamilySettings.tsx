@@ -17,7 +17,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette } from "lucide-react";
+import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette, Download } from "lucide-react";
 import SetPinDialog from "@/components/dashboard/SetPinDialog";
 import DeleteFamilyDialog from "@/components/dashboard/DeleteFamilyDialog";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
@@ -26,6 +26,7 @@ import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useTheme } from "next-themes";
 import { getErrorMessage } from "@/lib/utils";
 import { classifyDeleteAccountError, type DeleteAccountErrorKind } from "@/lib/deleteAccountError";
+import { classifyExportFamilyError, type ExportFamilyErrorKind } from "@/lib/exportFamilyError";
 import { DEFAULT_TIMEZONE, getSupportedTimezones } from "@/lib/timezone";
 
 interface FamilySettings {
@@ -62,6 +63,59 @@ export default function FamilySettingsPage() {
   const familyTriggerRef = useRef<HTMLButtonElement>(null);
   // La suppression du foyer n'est jamais proposée à un enfant ni à un parent qui agit au nom d'un enfant.
   const canDeleteFamily = role === "parent" && !isImpersonating;
+  // L'export est en lecture seule et sans PIN : il reste donc masqué sur l'appareil d'un enfant (impersonation).
+  const canExportFamily = role === "parent" && !isImpersonating;
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<ExportFamilyErrorKind | null>(null);
+  // Garde synchrone : l'état React n'est pas encore à jour lors d'un double clic.
+  const exportingRef = useRef(false);
+
+  const handleExport = async () => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        setExportError("unauthorized");
+        return;
+      }
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/export-family-data`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) {
+        // Le corps peut ne pas être du JSON (proxy, panne) : on retombe sur le statut HTTP.
+        const data: { code?: string } = await res.json().catch(() => ({}));
+        setExportError(classifyExportFamilyError(res.status, data.code));
+        return;
+      }
+      const blob = await res.blob();
+      // Nom issu d'un en-tête réseau : accepté uniquement s'il ne contient que des caractères sûrs.
+      const proposed = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+      const filename = proposed && /^[a-zA-Z0-9._-]+$/.test(proposed)
+        ? proposed
+        : `stop-repeat-export-${new Date().toISOString().slice(0, 10)}.json`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+      toast.success(t("settings.exportDataSuccess"));
+    } catch {
+      setExportError(classifyExportFamilyError());
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
 
   // Message traduit et explicite : jamais le texte brut renvoyé par le serveur.
   const showDeleteAccountError = (kind: DeleteAccountErrorKind) => {
@@ -513,6 +567,34 @@ export default function FamilySettingsPage() {
             </Button>
           </CardContent>
         </Card>
+
+        {canExportFamily && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Download className="h-5 w-5 text-primary" aria-hidden="true" />
+                {t("settings.exportDataTitle")}
+              </CardTitle>
+              <CardDescription>{t("settings.exportDataDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">{t("settings.exportDataHint")}</p>
+              <Button
+                variant="outline"
+                onClick={handleExport}
+                disabled={exporting}
+                aria-busy={exporting}
+                className="h-auto min-h-11 gap-2 whitespace-normal text-left"
+              >
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {exporting ? t("settings.exportDataLoading") : t("settings.exportDataButton")}
+              </Button>
+              {exportError && (
+                <p role="alert" className="text-sm text-destructive dark:text-red-400">{t(`settings.exportDataErrors.${exportError}`)}</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Danger Zone */}
         <Card className="border-destructive/50">
