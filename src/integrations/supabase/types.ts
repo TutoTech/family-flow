@@ -160,7 +160,9 @@ export type Database = {
           auto_validate_after_midnight: boolean
           currency: string
           family_id: string
+          history_retention_days: number
           id: string
+          notifications_retention_days: number
           parent_alert_delay_minutes: number
           penalty_threshold_per_day: number
           photo_retention_days: number
@@ -175,7 +177,9 @@ export type Database = {
           auto_validate_after_midnight?: boolean
           currency?: string
           family_id: string
+          history_retention_days?: number
           id?: string
+          notifications_retention_days?: number
           parent_alert_delay_minutes?: number
           penalty_threshold_per_day?: number
           photo_retention_days?: number
@@ -190,7 +194,9 @@ export type Database = {
           auto_validate_after_midnight?: boolean
           currency?: string
           family_id?: string
+          history_retention_days?: number
           id?: string
+          notifications_retention_days?: number
           parent_alert_delay_minutes?: number
           penalty_threshold_per_day?: number
           photo_retention_days?: number

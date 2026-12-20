@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  updateSettings: vi.fn(),
+  updateResult: { error: null as { message: string } | null },
 }));
 
 // Base doublée : réglages du foyer et profil (le hash du PIN n'y sert qu'à savoir si un PIN existe).
@@ -30,13 +32,20 @@ vi.mock("@/integrations/supabase/client", () => ({
             ? {
               data: {
                 points_to_money_rate: 0.1, streak_bonus_percent: 10, penalty_threshold_per_day: 3, tts_delay_minutes: 5,
-                parent_alert_delay_minutes: 15, photo_retention_days: 7, currency: "EUR",
-                auto_validate_after_midnight: false, timezone: "Europe/Paris",
+                parent_alert_delay_minutes: 15, photo_retention_days: 7,
+                notifications_retention_days: 30, history_retention_days: 365,
+                currency: "EUR", auto_validate_after_midnight: false, timezone: "Europe/Paris",
               },
               error: null,
             }
             : { data: { pin_code_hash: mocks.pinHash }, error: null }),
         }),
+      }),
+      update: (payload: unknown) => ({
+        eq: async (column: string, value: string) => {
+          mocks.updateSettings(payload, column, value);
+          return mocks.updateResult;
+        },
       }),
     }),
   },
@@ -101,9 +110,10 @@ async function ouvrirDialogueFoyer(user: ReturnType<typeof userEvent.setup>, lng
 }
 
 beforeEach(() => {
-  [mocks.getSession, mocks.signOut, mocks.toastSuccess, mocks.toastError, fetchMock].forEach((mock) => mock.mockReset());
+  [mocks.getSession, mocks.signOut, mocks.toastSuccess, mocks.toastError, mocks.updateSettings, fetchMock].forEach((mock) => mock.mockReset());
   mocks.getSession.mockResolvedValue({ data: { session: { access_token: "jeton-fictif" } } });
   mocks.signOut.mockResolvedValue({});
+  mocks.updateResult = { error: null };
   mocks.role = "parent";
   mocks.isImpersonating = false;
   mocks.pinHash = null;
@@ -472,5 +482,116 @@ describe("FamilySettings : export des données du foyer", () => {
     expect(revokeObjectURL).toHaveBeenCalledTimes(1);
     expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
     expect(appels("export-family-data")).toHaveLength(2);
+  });
+});
+
+describe("FamilySettings : conservation des données (WORK-505)", () => {
+  it.each(["fr", "en"] as const)("conservation_donnees_fr_en (%s) : affichage des défauts et enregistrement nominal", async (lng) => {
+    const textes = (lng === "fr" ? fr : en).settings;
+    const user = userEvent.setup();
+    await afficher(lng);
+
+    const champNotifs = (await screen.findByLabelText(textes.notificationsRetentionLabel)) as HTMLInputElement;
+    const champHistorique = screen.getByLabelText(textes.historyRetentionLabel) as HTMLInputElement;
+    expect(champNotifs.value).toBe("30");
+    expect(champHistorique.value).toBe("365");
+
+    await user.clear(champNotifs);
+    await user.type(champNotifs, "14");
+    await user.clear(champHistorique);
+    await user.type(champHistorique, "180");
+    await user.click(screen.getByRole("button", { name: textes.saveButton }));
+
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
+    expect(mocks.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notifications_retention_days: 14,
+        history_retention_days: 180,
+      }),
+      "family_id",
+      "fam-1",
+    );
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(textes.saved);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("validation_bornes_notifications_retention : refuse 6, 91 et vide avec aria-invalid, role=alert relié et focus", async () => {
+    const user = userEvent.setup();
+    await afficher("fr");
+    const champNotifs = (await screen.findByLabelText(fr.settings.notificationsRetentionLabel)) as HTMLInputElement;
+    const boutonSauver = screen.getByRole("button", { name: fr.settings.saveButton });
+
+    for (const valeur of ["6", "91", ""]) {
+      await user.clear(champNotifs);
+      if (valeur) {
+        await user.type(champNotifs, valeur);
+      }
+      await user.click(boutonSauver);
+
+      expect(mocks.updateSettings).not.toHaveBeenCalled();
+      expect(champNotifs.value).toBe(valeur);
+      expect(champNotifs).toHaveAttribute("aria-invalid", "true");
+      const alerte = await screen.findByRole("alert");
+      expect(alerte).toHaveTextContent(fr.settings.validationNotificationsRetention);
+      expect(alerte.id).not.toBe("");
+      expect((champNotifs.getAttribute("aria-describedby") ?? "").split(/\s+/)).toContain(alerte.id);
+      expect(champNotifs).toHaveFocus();
+    }
+  });
+
+  it("validation_bornes_history_retention : refuse 89, 731 et vide avec aria-invalid, role=alert relié et focus", async () => {
+    const user = userEvent.setup();
+    await afficher("fr");
+    const champHistorique = (await screen.findByLabelText(fr.settings.historyRetentionLabel)) as HTMLInputElement;
+    const boutonSauver = screen.getByRole("button", { name: fr.settings.saveButton });
+
+    for (const valeur of ["89", "731", ""]) {
+      await user.clear(champHistorique);
+      if (valeur) {
+        await user.type(champHistorique, valeur);
+      }
+      await user.click(boutonSauver);
+
+      expect(mocks.updateSettings).not.toHaveBeenCalled();
+      expect(champHistorique.value).toBe(valeur);
+      expect(champHistorique).toHaveAttribute("aria-invalid", "true");
+      const alerte = await screen.findByRole("alert");
+      expect(alerte).toHaveTextContent(fr.settings.validationHistoryRetention);
+      expect(alerte.id).not.toBe("");
+      expect((champHistorique.getAttribute("aria-describedby") ?? "").split(/\s+/)).toContain(alerte.id);
+      expect(champHistorique).toHaveFocus();
+    }
+  });
+
+  it("erreur_serveur_enregistrement_retention : toast d'erreur, valeurs conservées et bouton réactivé", async () => {
+    mocks.updateResult = { error: { message: "db_error" } };
+    const user = userEvent.setup();
+    await afficher("fr");
+
+    const champNotifs = (await screen.findByLabelText(fr.settings.notificationsRetentionLabel)) as HTMLInputElement;
+    const champHistorique = screen.getByLabelText(fr.settings.historyRetentionLabel) as HTMLInputElement;
+    const boutonSauver = screen.getByRole("button", { name: fr.settings.saveButton });
+
+    await user.clear(champNotifs);
+    await user.type(champNotifs, "20");
+    await user.clear(champHistorique);
+    await user.type(champHistorique, "180");
+    await user.click(boutonSauver);
+
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(fr.settings.saveError));
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(champNotifs.value).toBe("20");
+    expect(champHistorique.value).toBe("180");
+    expect(boutonSauver).toBeEnabled();
+  });
+
+  it("retention_absente_enfant : redirection vers /dashboard sans champ ni requête update", async () => {
+    mocks.role = "child";
+    await afficher("fr");
+
+    expect(await screen.findByText("Tableau de bord")).toBeInTheDocument();
+    expect(screen.queryByLabelText(fr.settings.notificationsRetentionLabel)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(fr.settings.historyRetentionLabel)).not.toBeInTheDocument();
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette, Download } from "lucide-react";
+import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette, Download, History } from "lucide-react";
 import SetPinDialog from "@/components/dashboard/SetPinDialog";
 import DeleteFamilyDialog from "@/components/dashboard/DeleteFamilyDialog";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
@@ -36,6 +36,8 @@ interface FamilySettings {
   tts_delay_minutes: number;
   parent_alert_delay_minutes: number;
   photo_retention_days: number;
+  notifications_retention_days: number;
+  history_retention_days: number;
   currency: string;
   auto_validate_after_midnight: boolean;
   timezone: string;
@@ -49,6 +51,11 @@ export default function FamilySettingsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState<FamilySettings | null>(null);
+  const [notificationsRetentionInput, setNotificationsRetentionInput] = useState("30");
+  const [historyRetentionInput, setHistoryRetentionInput] = useState("365");
+  const [retentionErrors, setRetentionErrors] = useState<{ notifications?: string; history?: string }>({});
+  const notificationsRetentionRef = useRef<HTMLInputElement>(null);
+  const historyRetentionRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasPin, setHasPin] = useState(false);
@@ -147,6 +154,8 @@ export default function FamilySettingsPage() {
         .eq("family_id", profile.family_id!)
         .single();
       if (data) {
+        const notificationsRetention = data.notifications_retention_days ?? 30;
+        const historyRetention = data.history_retention_days ?? 365;
         setSettings({
           points_to_money_rate: data.points_to_money_rate,
           streak_bonus_percent: data.streak_bonus_percent,
@@ -154,10 +163,14 @@ export default function FamilySettingsPage() {
           tts_delay_minutes: data.tts_delay_minutes,
           parent_alert_delay_minutes: data.parent_alert_delay_minutes,
           photo_retention_days: data.photo_retention_days,
+          notifications_retention_days: notificationsRetention,
+          history_retention_days: historyRetention,
           currency: data.currency ?? "EUR",
           auto_validate_after_midnight: data.auto_validate_after_midnight ?? false,
           timezone: data.timezone ?? DEFAULT_TIMEZONE,
         });
+        setNotificationsRetentionInput(String(notificationsRetention));
+        setHistoryRetentionInput(String(historyRetention));
       }
       if (error) toast.error(t("settings.loadError"));
       setLoading(false);
@@ -179,9 +192,42 @@ export default function FamilySettingsPage() {
       toast.error(t("settings.validationPenalty")); setSaving(false); return;
     }
 
+    const nextRetentionErrors: { notifications?: string; history?: string } = {};
+    const trimmedNotifications = notificationsRetentionInput.trim();
+    const notificationsRetention = /^\d+$/.test(trimmedNotifications) ? Number.parseInt(trimmedNotifications, 10) : Number.NaN;
+    if (!Number.isInteger(notificationsRetention) || notificationsRetention < 7 || notificationsRetention > 90) {
+      nextRetentionErrors.notifications = t("settings.validationNotificationsRetention");
+    }
+
+    const trimmedHistory = historyRetentionInput.trim();
+    const historyRetention = /^\d+$/.test(trimmedHistory) ? Number.parseInt(trimmedHistory, 10) : Number.NaN;
+    if (!Number.isInteger(historyRetention) || historyRetention < 90 || historyRetention > 730) {
+      nextRetentionErrors.history = t("settings.validationHistoryRetention");
+    }
+
+    if (nextRetentionErrors.notifications || nextRetentionErrors.history) {
+      setRetentionErrors(nextRetentionErrors);
+      toast.error(nextRetentionErrors.notifications ?? nextRetentionErrors.history!);
+      if (nextRetentionErrors.notifications) {
+        notificationsRetentionRef.current?.focus();
+      } else {
+        historyRetentionRef.current?.focus();
+      }
+      setSaving(false);
+      return;
+    }
+
+    setRetentionErrors({});
+    const updatedSettings: FamilySettings = {
+      ...settings,
+      notifications_retention_days: notificationsRetention,
+      history_retention_days: historyRetention,
+    };
+    setSettings(updatedSettings);
+
     const { error } = await supabase
       .from("family_settings")
-      .update(settings)
+      .update(updatedSettings)
       .eq("family_id", profile.family_id!);
 
     if (error) {
@@ -235,8 +281,8 @@ export default function FamilySettingsPage() {
     <DashboardLayout title={t("settings.pageTitle")}>
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={() => navigate("/dashboard")}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
           <div>
             <h2 className="text-2xl font-bold text-foreground" style={{ fontFamily: "var(--font-display)" }}>
@@ -257,9 +303,9 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>{t("settings.skinLabel")}</Label>
+              <Label htmlFor="settings-skin">{t("settings.skinLabel")}</Label>
               <Select value={skin} onValueChange={(value) => setSkin(value as Skin)}>
-                <SelectTrigger className="max-w-64" aria-describedby="skin-hint">
+                <SelectTrigger id="settings-skin" className="max-w-64" aria-describedby="skin-hint">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -276,9 +322,9 @@ export default function FamilySettingsPage() {
               </p>
             </div>
             <div className="space-y-2">
-              <Label>{t("settings.modeLabel")}</Label>
+              <Label htmlFor="settings-mode">{t("settings.modeLabel")}</Label>
               <Select value={theme ?? "system"} onValueChange={setTheme}>
-                <SelectTrigger className="max-w-64">
+                <SelectTrigger id="settings-mode" className="max-w-64">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,7 +348,7 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent>
             <Select value={i18n.language} onValueChange={handleLanguageChange}>
-              <SelectTrigger className="max-w-48">
+              <SelectTrigger aria-label={t("settings.language")} className="max-w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -349,7 +395,7 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent>
             <Select value={settings.currency} onValueChange={handleCurrencyChange}>
-              <SelectTrigger className="max-w-64">
+              <SelectTrigger aria-label={t("settings.currency")} className="max-w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -465,10 +511,12 @@ export default function FamilySettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <Label>{t("settings.autoValidateLabel")}</Label>
+                <Label htmlFor="auto_validate_after_midnight">{t("settings.autoValidateLabel")}</Label>
                 <p className="text-xs text-muted-foreground">{t("settings.autoValidateHint")}</p>
               </div>
               <Switch
+                id="auto_validate_after_midnight"
+                aria-label={t("settings.autoValidateLabel")}
                 checked={settings.auto_validate_after_midnight}
                 onCheckedChange={(checked) => updateField("auto_validate_after_midnight", checked)}
               />
@@ -504,6 +552,110 @@ export default function FamilySettingsPage() {
               <p className="text-xs text-muted-foreground">
                 {t("settings.retentionDaysHint", "Entre 1 et 30 jours. Les photos sont supprimées automatiquement après expiration.")}
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Conservation des données : notifications lues et historique d'activité */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <History className="h-5 w-5 text-primary" aria-hidden="true" />
+              {t("settings.dataRetentionTitle")}
+            </CardTitle>
+            <CardDescription>{t("settings.dataRetentionDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="notifications_retention_days">{t("settings.notificationsRetentionLabel")}</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  ref={notificationsRetentionRef}
+                  id="notifications_retention_days"
+                  type="number"
+                  inputMode="numeric"
+                  min={7}
+                  max={90}
+                  step={1}
+                  value={notificationsRetentionInput}
+                  onChange={(e) => {
+                    setNotificationsRetentionInput(e.target.value);
+                    setRetentionErrors((prev) => (prev.notifications ? { ...prev, notifications: undefined } : prev));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !saving) {
+                      e.preventDefault();
+                      void handleSave();
+                    }
+                  }}
+                  className="max-w-32"
+                  aria-invalid={Boolean(retentionErrors.notifications)}
+                  aria-describedby={
+                    retentionErrors.notifications
+                      ? "notifications-retention-error notifications-retention-hint"
+                      : "notifications-retention-hint"
+                  }
+                />
+                <span className="text-sm text-muted-foreground">{t("common.days")}</span>
+              </div>
+              <p id="notifications-retention-hint" className="text-xs text-muted-foreground">
+                {t("settings.notificationsRetentionHint")}
+              </p>
+              {retentionErrors.notifications && (
+                <p
+                  id="notifications-retention-error"
+                  role="alert"
+                  className="text-sm text-destructive dark:text-red-400"
+                >
+                  {retentionErrors.notifications}
+                </p>
+              )}
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label htmlFor="history_retention_days">{t("settings.historyRetentionLabel")}</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  ref={historyRetentionRef}
+                  id="history_retention_days"
+                  type="number"
+                  inputMode="numeric"
+                  min={90}
+                  max={730}
+                  step={1}
+                  value={historyRetentionInput}
+                  onChange={(e) => {
+                    setHistoryRetentionInput(e.target.value);
+                    setRetentionErrors((prev) => (prev.history ? { ...prev, history: undefined } : prev));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !saving) {
+                      e.preventDefault();
+                      void handleSave();
+                    }
+                  }}
+                  className="max-w-32"
+                  aria-invalid={Boolean(retentionErrors.history)}
+                  aria-describedby={
+                    retentionErrors.history
+                      ? "history-retention-error history-retention-hint"
+                      : "history-retention-hint"
+                  }
+                />
+                <span className="text-sm text-muted-foreground">{t("common.days")}</span>
+              </div>
+              <p id="history-retention-hint" className="text-xs text-muted-foreground">
+                {t("settings.historyRetentionHint")}
+              </p>
+              {retentionErrors.history && (
+                <p
+                  id="history-retention-error"
+                  role="alert"
+                  className="text-sm text-destructive dark:text-red-400"
+                >
+                  {retentionErrors.history}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -599,8 +751,8 @@ export default function FamilySettingsPage() {
         {/* Danger Zone */}
         <Card className="border-destructive/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-destructive">
-              <Trash2 className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-lg text-destructive dark:text-red-400">
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
               {t("settings.dangerZone")}
             </CardTitle>
             <CardDescription>{t("settings.dangerZoneDesc")}</CardDescription>
