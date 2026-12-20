@@ -180,6 +180,7 @@ Deno.test("options_cors", async () => {
   assertEquals(res.status, 200);
   assert((res.headers.get("Access-Control-Allow-Methods") ?? "").includes("GET, OPTIONS"), "méthodes autorisées");
   assert((res.headers.get("Access-Control-Expose-Headers") ?? "").includes("Content-Disposition"), "Content-Disposition exposé");
+  assertEquals(res.headers.get("Cache-Control"), "no-store");
   assertEquals(monde.journal, []);
 });
 

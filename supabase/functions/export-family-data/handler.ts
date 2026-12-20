@@ -116,7 +116,7 @@ export async function handleExportFamilyData(
   createClients: (authHeader: string) => ExportFamilyClients,
   options: ExportFamilyOptions = {},
 ): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, "Cache-Control": "no-store" } });
   if (req.method !== "GET") return erreur("Method not allowed", "method_not_allowed", 405);
 
   const { now = () => new Date(), pageSize = PAGE_SIZE, maxPages = MAX_PAGES } = options;
