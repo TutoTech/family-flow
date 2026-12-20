@@ -281,8 +281,8 @@ export default function FamilySettingsPage() {
     <DashboardLayout title={t("settings.pageTitle")}>
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={() => navigate("/dashboard")}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
           <div>
             <h2 className="text-2xl font-bold text-foreground" style={{ fontFamily: "var(--font-display)" }}>
@@ -303,9 +303,9 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>{t("settings.skinLabel")}</Label>
+              <Label htmlFor="settings-skin">{t("settings.skinLabel")}</Label>
               <Select value={skin} onValueChange={(value) => setSkin(value as Skin)}>
-                <SelectTrigger className="max-w-64" aria-describedby="skin-hint">
+                <SelectTrigger id="settings-skin" className="max-w-64" aria-describedby="skin-hint">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -322,9 +322,9 @@ export default function FamilySettingsPage() {
               </p>
             </div>
             <div className="space-y-2">
-              <Label>{t("settings.modeLabel")}</Label>
+              <Label htmlFor="settings-mode">{t("settings.modeLabel")}</Label>
               <Select value={theme ?? "system"} onValueChange={setTheme}>
-                <SelectTrigger className="max-w-64">
+                <SelectTrigger id="settings-mode" className="max-w-64">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -348,7 +348,7 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent>
             <Select value={i18n.language} onValueChange={handleLanguageChange}>
-              <SelectTrigger className="max-w-48">
+              <SelectTrigger aria-label={t("settings.language")} className="max-w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -395,7 +395,7 @@ export default function FamilySettingsPage() {
           </CardHeader>
           <CardContent>
             <Select value={settings.currency} onValueChange={handleCurrencyChange}>
-              <SelectTrigger className="max-w-64">
+              <SelectTrigger aria-label={t("settings.currency")} className="max-w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -511,10 +511,12 @@ export default function FamilySettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <Label>{t("settings.autoValidateLabel")}</Label>
+                <Label htmlFor="auto_validate_after_midnight">{t("settings.autoValidateLabel")}</Label>
                 <p className="text-xs text-muted-foreground">{t("settings.autoValidateHint")}</p>
               </div>
               <Switch
+                id="auto_validate_after_midnight"
+                aria-label={t("settings.autoValidateLabel")}
                 checked={settings.auto_validate_after_midnight}
                 onCheckedChange={(checked) => updateField("auto_validate_after_midnight", checked)}
               />
@@ -749,8 +751,8 @@ export default function FamilySettingsPage() {
         {/* Danger Zone */}
         <Card className="border-destructive/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-destructive">
-              <Trash2 className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-lg text-destructive dark:text-red-400">
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
               {t("settings.dangerZone")}
             </CardTitle>
             <CardDescription>{t("settings.dangerZoneDesc")}</CardDescription>

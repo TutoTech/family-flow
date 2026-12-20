@@ -56,15 +56,15 @@ export default function DashboardLayout({ children, title }: Props) {
             <ThemeToggle />
             <NotificationBell />
             {role === "parent" && (
-              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => navigate("/settings")}>
-                <Settings className="h-4 w-4" />
+              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Paramètres" onClick={() => navigate("/settings")}>
+                <Settings className="h-4 w-4" aria-hidden="true" />
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => navigate("/dashboard")}>
-              <Home className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Accueil" onClick={() => navigate("/dashboard")}>
+              <Home className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Déconnexion" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
 
@@ -74,8 +74,8 @@ export default function DashboardLayout({ children, title }: Props) {
             <NotificationBell />
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9">
-                  <Menu className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Menu">
+                  <Menu className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[260px] p-4">

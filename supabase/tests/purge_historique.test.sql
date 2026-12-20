@@ -5,7 +5,7 @@
 -- Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a) et B (…0b) ; PA (…a1) parent de A, CA (…c1) enfant de A ; PB (…b1) parent de B, CB (…d1) enfant de B.
 begin;
-select plan(53);
+select plan(56);
 
 insert into public.families (id, name, invite_code) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111'),
@@ -217,7 +217,8 @@ select ok(
   'ca06_cron_planifie : commande cron appelle public.purge_expired_family_history()'
 );
 
--- CA-07 : purge sélective des notifications lues par foyer (non lues toujours conservées).
+-- CA-07 : purge sélective des notifications lues par foyer et des notifications orphelines de profil
+-- (FK historique NOT VALID : rétention par défaut de 30 j pour les lues, non lues toujours conservées).
 update public.family_settings set notifications_retention_days = 10 where family_id = 'a0000000-0000-4000-8000-00000000000a';
 update public.family_settings set notifications_retention_days = 60 where family_id = 'b0000000-0000-4000-8000-00000000000b';
 delete from public.notifications;
@@ -228,11 +229,20 @@ insert into public.notifications (id, user_id, title, body, is_read, created_at)
   ('11000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a1', 'Non lue 200j A', 'fictif', false, now() - interval '200 days'),
   ('11000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b1', 'Lue 15j B', 'fictif', true, now() - interval '15 days');
 
+-- Notifications orphelines historiques (user_id sans profil ni auth.users, tolérées par FK NOT VALID).
+alter table public.notifications drop constraint notifications_user_id_fkey;
+insert into public.notifications (id, user_id, title, body, is_read, created_at) values
+  ('11000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000ee', 'Orpheline lue 45j', 'fictif', true, now() - interval '45 days'),
+  ('11000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000ee', 'Orpheline lue 10j', 'fictif', true, now() - interval '10 days'),
+  ('11000000-0000-4000-8000-0000000000f3', '00000000-0000-4000-8000-0000000000ee', 'Orpheline non lue 200j', 'fictif', false, now() - interval '200 days');
+alter table public.notifications add constraint notifications_user_id_fkey
+  foreign key (user_id) references auth.users(id) on delete cascade not valid;
+
 set local role service_role;
 select is(
   (select notifications_deleted from public.purge_expired_family_history()),
-  1::bigint,
-  'ca07_purge_notifications : exactement 1 notification lue expirée supprimée'
+  2::bigint,
+  'ca07_purge_notifications : exactement 2 notifications lues expirées supprimées (foyer A + orpheline > 30 j)'
 );
 reset role;
 
@@ -255,6 +265,21 @@ select is(
   (select count(*) from public.notifications where id = '11000000-0000-4000-8000-0000000000b1'),
   1::bigint,
   'ca07_purge_notifications : notification lue de 15 j dans B conservée (rétention 60 j)'
+);
+select is(
+  (select count(*) from public.notifications where id = '11000000-0000-4000-8000-0000000000f1'),
+  0::bigint,
+  'ca07_purge_notifications : notification orpheline lue de 45 j supprimée (rétention par défaut 30 j)'
+);
+select is(
+  (select count(*) from public.notifications where id = '11000000-0000-4000-8000-0000000000f2'),
+  1::bigint,
+  'ca07_purge_notifications : notification orpheline lue de 10 j conservée (sous 30 j)'
+);
+select is(
+  (select count(*) from public.notifications where id = '11000000-0000-4000-8000-0000000000f3'),
+  1::bigint,
+  'ca07_purge_notifications : notification orpheline non lue de 200 j conservée'
 );
 
 -- CA-08 : purge sélective de l'historique par foyer.

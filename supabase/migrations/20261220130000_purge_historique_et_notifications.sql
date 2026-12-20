@@ -96,10 +96,12 @@ BEGIN
   PERFORM set_config('app.skip_streak_recalc', 'on', true);
 
   -- Notifications lues expirées ; les notifications non lues ne sont jamais purgées.
+  -- LEFT JOIN sur profiles : les notifications orphelines historiques (FK NOT VALID sans
+  -- profil associé) suivent aussi la rétention par défaut de 30 jours au lieu de rester indéfiniment.
   WITH expired_notifications AS (
     SELECT n.id
     FROM public.notifications n
-    JOIN public.profiles p ON p.user_id = n.user_id
+    LEFT JOIN public.profiles p ON p.user_id = n.user_id
     LEFT JOIN public.family_settings fs ON fs.family_id = p.family_id
     WHERE n.is_read = true
       AND n.created_at < now() - make_interval(days => COALESCE(fs.notifications_retention_days, 30))
@@ -160,7 +162,7 @@ BEGIN
   WITH expired_redemptions AS (
     SELECT rr.id
     FROM public.reward_redemptions rr
-    JOIN public.rewards r ON r.id = rr.reward_id
+    LEFT JOIN public.rewards r ON r.id = rr.reward_id
     LEFT JOIN public.family_settings fs ON fs.family_id = r.family_id
     WHERE rr.status IN ('delivered', 'rejected')
       AND rr.updated_at < now() - make_interval(days => COALESCE(fs.history_retention_days, 365))
