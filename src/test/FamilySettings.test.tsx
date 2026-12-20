@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -327,5 +327,150 @@ describe("FamilySettings : suppression du foyer", () => {
       await waitFor(() => expect(screen.getByText("Accueil public")).toBeInTheDocument());
       expect(appels("delete-family")).toHaveLength(3);
     });
+  });
+});
+
+describe("FamilySettings : export des données du foyer", () => {
+  const NOM_FICHIER = "stop-repeat-export-2026-12-20.json";
+  const createObjectURL = vi.fn();
+  const revokeObjectURL = vi.fn();
+  let clics: HTMLAnchorElement[];
+
+  const boutonExport = (lng: "fr" | "en") =>
+    screen.findByRole("button", { name: (lng === "fr" ? fr : en).settings.exportDataButton });
+  const reponseExport = () =>
+    Promise.resolve(new Response('{"export_version":1}', {
+      status: 200,
+      headers: { "Content-Disposition": `attachment; filename="${NOM_FICHIER}"` },
+    }));
+
+  beforeEach(() => {
+    [createObjectURL, revokeObjectURL].forEach((mock) => mock.mockReset());
+    createObjectURL.mockReturnValue("blob:export-fictif");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    clics = [];
+    // jsdom n'implémente pas la navigation : on observe le lien cliqué sans le suivre.
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clics.push(this);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["fr", "en"] as const)("export_donnees_foyer_fr_en (%s) : chargement, anti-double-clic et téléchargement", async (lng) => {
+    const textes = (lng === "fr" ? fr : en).settings;
+    let terminer: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => { terminer = resolve; }));
+    const user = userEvent.setup();
+    await afficher(lng);
+    const bouton = await boutonExport(lng);
+
+    await user.dblClick(bouton);
+    const occupe = await screen.findByRole("button", { name: textes.exportDataLoading });
+    expect(occupe).toBeDisabled();
+    expect(occupe).toHaveAttribute("aria-busy", "true");
+    expect(appels("export-family-data")).toHaveLength(1);
+
+    terminer(new Response('{"export_version":1}', { status: 200, headers: { "Content-Disposition": `attachment; filename="${NOM_FICHIER}"` } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: textes.exportDataButton })).toBeEnabled());
+
+    const [, init] = appels("export-family-data")[0];
+    expect(init.method).toBe("GET");
+    expect((init.headers as Record<string, string>).Authorization).toMatch(/^Bearer .+/);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    // Le Blob vient de Response.blob() (Node) : on vérifie sa forme plutôt que le constructeur de jsdom.
+    expect(await (createObjectURL.mock.calls[0][0] as Blob).text()).toBe('{"export_version":1}');
+    expect(clics).toHaveLength(1);
+    expect(clics[0].download).toBe(NOM_FICHIER);
+    expect(clics[0].isConnected).toBe(false);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:export-fictif");
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(textes.exportDataSuccess);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("nom de fichier non sûr dans l'en-tête : repli sur un nom généré", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response("{}", {
+      status: 200,
+      headers: { "Content-Disposition": 'attachment; filename="../../evil name.json"' },
+    })));
+    const user = userEvent.setup();
+    await afficher("fr");
+    await user.click(await boutonExport("fr"));
+    await waitFor(() => expect(clics).toHaveLength(1));
+    expect(clics[0].download).toMatch(/^stop-repeat-export-\d{4}-\d{2}-\d{2}\.json$/);
+  });
+
+  it("export_absent_enfant : redirection sans bouton ni requête", async () => {
+    mocks.role = "child";
+    await afficher("fr");
+    expect(await screen.findByText("Tableau de bord")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: fr.settings.exportDataButton })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("export_absent_impersonation : la page s'affiche sans la section d'export", async () => {
+    mocks.isImpersonating = true;
+    await afficher("fr");
+    expect(await screen.findByRole("button", { name: "Supprimer mon compte" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: fr.settings.exportDataButton })).not.toBeInTheDocument();
+    expect(screen.queryByText(fr.settings.exportDataTitle)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("export_session_absente : message de session expirée, aucune requête", async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null } });
+    const user = userEvent.setup();
+    await afficher("fr");
+    await user.click(await boutonExport("fr"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(fr.settings.exportDataErrors.unauthorized);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: fr.settings.exportDataButton })).toBeEnabled();
+  });
+
+  const erreurs: Array<[string, () => Promise<Response>, keyof typeof fr.settings.exportDataErrors]> = [
+    ["401 unauthorized", () => reponse(401, { code: "unauthorized" }), "unauthorized"],
+    ["403 parent_only", () => reponse(403, { code: "parent_only" }), "parentOnly"],
+    ["403 not_in_family", () => reponse(403, { code: "not_in_family" }), "notInFamily"],
+    ["409 deletion_in_progress", () => reponse(409, { code: "deletion_in_progress" }), "deletionInProgress"],
+    ["500 export_failed", () => reponse(500, { code: "export_failed" }), "exportFailed"],
+    ["500 corps HTML illisible", () => Promise.resolve(new Response("<html>panne</html>", { status: 500 })), "generic"],
+    ["réseau absent", () => Promise.reject(new TypeError("réseau")), "generic"],
+  ];
+
+  it.each(erreurs)("%s : une alerte traduite, aucun téléchargement, bouton réactivé", async (_nom, premiere, kind) => {
+    fetchMock.mockImplementationOnce(premiere);
+    const user = userEvent.setup();
+    await afficher("fr");
+    await user.click(await boutonExport("fr"));
+    const alerte = await screen.findByRole("alert");
+    // Comparaison exacte : les espaces insécables de la typographie française doivent être conservés.
+    expect(alerte.textContent).toBe(fr.settings.exportDataErrors[kind]);
+    expect(alerte).not.toHaveTextContent("panne");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(clics).toHaveLength(0);
+    expect(screen.getByRole("button", { name: fr.settings.exportDataButton })).toBeEnabled();
+  });
+
+  it("export_reprise_reussie_apres_erreur : l'alerte disparaît et le téléchargement a lieu", async () => {
+    fetchMock.mockImplementationOnce(() => reponse(500, { code: "export_failed" })).mockImplementation(reponseExport);
+    const user = userEvent.setup();
+    await afficher("fr");
+    await user.click(await boutonExport("fr"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(fr.settings.exportDataErrors.exportFailed);
+
+    await user.click(screen.getByRole("button", { name: fr.settings.exportDataButton }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => expect(clics).toHaveLength(1));
+    expect(clics[0].download).toBe(NOM_FICHIER);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(appels("export-family-data")).toHaveLength(2);
   });
 });
