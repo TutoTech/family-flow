@@ -7,7 +7,12 @@ export const corsHeaders = {
 };
 
 /** Codes d'erreur stables que le front traduit (voir src/lib/deleteAccountError.ts). */
-export type DeleteAccountErrorCode = "unauthorized" | "parent_only" | "delete_failed" | "internal_error";
+export type DeleteAccountErrorCode =
+  | "unauthorized"
+  | "parent_only"
+  | "last_parent_with_children"
+  | "delete_failed"
+  | "internal_error";
 
 /** Sous-ensemble du client Supabase dont le handler a besoin. */
 export interface UserClientLike {
@@ -20,10 +25,12 @@ export interface AdminClientLike {
   from(table: string): {
     select(columns: string): {
       eq(column: string, value: string): {
-        single(): PromiseLike<{ data: { role?: string } | null }>;
+        single(): PromiseLike<{ data: { role?: string; family_id?: string | null } | null }>;
       };
     };
   };
+  /** Rôles de tous les membres du foyer `familyId` (et d'aucun autre) ; `error` non nul si la lecture a échoué. */
+  familyRoles(familyId: string): PromiseLike<{ data: { role: string }[] | null; error: unknown }>;
   auth: {
     admin: {
       deleteUser(userId: string): PromiseLike<{ error: unknown }>;
@@ -48,9 +55,10 @@ function erreur(message: string, code: DeleteAccountErrorCode, status: number): 
 }
 
 /**
- * Supprime le compte du parent authentifié.
+ * Supprime le compte du parent authentifié, sauf s'il est le dernier parent d'un foyer qui a encore des enfants
+ * (409 last_parent_with_children, avant tout appel de suppression : le client propose alors delete-family).
  *
- * Aucune écriture préalable : profiles, user_roles, device_tokens et notifications partent en cascade
+ * Aucune écriture préalable (seulement des lectures) : profiles, user_roles, device_tokens et notifications partent en cascade
  * et les références personnelles des données familiales passent à NULL, le tout dans la transaction
  * unique de auth.admin.deleteUser. Si cet appel échoue, rien n'a changé.
  */
@@ -83,6 +91,27 @@ export async function handleDeleteAccount(
 
     if (roleData?.role !== "parent") {
       return erreur("Only parents can delete their account", "parent_only", 403);
+    }
+
+    // Le dernier parent d'un foyer qui contient encore un enfant ne peut pas partir seul : il laisserait des enfants
+    // sans responsable. Le foyer vient du profil authentifié, jamais du corps ; le comptage ignore les autres foyers.
+    const { data: profile } = await adminClient
+      .from("profiles")
+      .select("family_id")
+      .eq("user_id", user.id)
+      .single();
+    if (profile?.family_id) {
+      const { data: roles, error: rolesError } = await adminClient.familyRoles(profile.family_id);
+      // Une lecture en échec n'est pas un foyer vide : on refuse plutôt que de supprimer à l'aveugle.
+      if (rolesError || !roles) {
+        console.error("Failed to read family members:", rolesError);
+        return erreur("Internal server error", "internal_error", 500);
+      }
+      const parents = roles.filter((r) => r.role === "parent").length;
+      const children = roles.filter((r) => r.role === "child").length;
+      if (parents <= 1 && children > 0) {
+        return erreur("Last parent cannot delete their account while children remain", "last_parent_with_children", 409);
+      }
     }
 
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);

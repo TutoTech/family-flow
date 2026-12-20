@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +19,8 @@ import {
 import { toast } from "sonner";
 import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette } from "lucide-react";
 import SetPinDialog from "@/components/dashboard/SetPinDialog";
+import DeleteFamilyDialog from "@/components/dashboard/DeleteFamilyDialog";
+import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 import { CURRENCIES, CurrencyCode } from "@/hooks/useCurrency";
 import { useSkin, type Skin } from "@/hooks/useSkin";
 import { useTheme } from "next-themes";
@@ -52,6 +54,14 @@ export default function FamilySettingsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const { isImpersonating } = useProfileSwitch();
+  const [familyOpen, setFamilyOpen] = useState(false);
+  // Refus 409 « dernier parent » : le dialogue du foyer s'ouvre avec l'explication, sans rien envoyer avant confirmation.
+  const [lastParentNotice, setLastParentNotice] = useState(false);
+  const [familyDeletionStarted, setFamilyDeletionStarted] = useState(false);
+  const familyTriggerRef = useRef<HTMLButtonElement>(null);
+  // La suppression du foyer n'est jamais proposée à un enfant ni à un parent qui agit au nom d'un enfant.
+  const canDeleteFamily = role === "parent" && !isImpersonating;
 
   // Message traduit et explicite : jamais le texte brut renvoyé par le serveur.
   const showDeleteAccountError = (kind: DeleteAccountErrorKind) => {
@@ -519,6 +529,21 @@ export default function FamilySettingsPage() {
               <Trash2 className="h-4 w-4" />
               {t("settings.deleteAccount")}
             </Button>
+            {canDeleteFamily && (
+              <>
+                <Separator />
+                <p className="text-sm text-muted-foreground">{t("settings.deleteFamilyDesc")}</p>
+                <Button
+                  ref={familyTriggerRef}
+                  variant="destructive"
+                  onClick={() => { setLastParentNotice(false); setFamilyOpen(true); }}
+                  className="h-auto min-h-10 gap-2 whitespace-normal text-left"
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" />
+                  {familyDeletionStarted ? t("settings.deleteFamilyResume") : t("settings.deleteFamily")}
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -539,8 +564,10 @@ export default function FamilySettingsPage() {
             <AlertDialogDescription>{t("settings.deleteAccountConfirmDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-2">
-            <Label className="text-sm">{t("settings.typeConfirm")}</Label>
+            <Label htmlFor="delete-account-confirm" className="text-sm">{t("settings.typeConfirm")}</Label>
             <Input
+              id="delete-account-confirm"
+              autoComplete="off"
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder={t("settings.confirmWord")}
@@ -573,7 +600,17 @@ export default function FamilySettingsPage() {
                   if (!res.ok) {
                     // Le corps peut ne pas être du JSON (proxy, panne) : on retombe sur le statut HTTP.
                     const data: { code?: string } = await res.json().catch(() => ({}));
-                    showDeleteAccountError(classifyDeleteAccountError(res.status, data.code));
+                    const kind = classifyDeleteAccountError(res.status, data.code);
+                    if (kind === "lastParentWithChildren" && canDeleteFamily) {
+                      // Rien n'a été supprimé : on propose directement la suppression du foyer, à confirmer séparément.
+                      setDeleting(false);
+                      setDeleteOpen(false);
+                      setDeleteConfirmText("");
+                      setLastParentNotice(true);
+                      setFamilyOpen(true);
+                      return;
+                    }
+                    showDeleteAccountError(kind);
                     return;
                   }
                   toast.success(t("settings.deleteAccountSuccess"));
@@ -590,6 +627,22 @@ export default function FamilySettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {canDeleteFamily && (
+        <DeleteFamilyDialog
+          open={familyOpen}
+          onOpenChange={setFamilyOpen}
+          pinRequired={hasPin}
+          lastParentNotice={lastParentNotice}
+          returnFocusRef={familyTriggerRef}
+          resuming={familyDeletionStarted}
+          onStarted={() => setFamilyDeletionStarted(true)}
+          onDeleted={async () => {
+            await supabase.auth.signOut();
+            navigate("/");
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }
