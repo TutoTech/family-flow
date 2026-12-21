@@ -14,6 +14,9 @@ import { getTodayInTimezone } from "@/lib/timezone";
 
 export function useTodayTasks() {
   const { user, profile } = useAuth();
+  const { isImpersonating, activeProfile } = useProfileSwitch();
+  // En mode enfant sur l'appareil d'un parent, les actions parent (valider, « Pas fait ») ne sont jamais lancées.
+  const childModeActive = isImpersonating && activeProfile?.role === "child";
   const queryClient = useQueryClient();
   const familyId = profile?.family_id;
   // « Aujourd'hui » est le jour du foyer, pas celui de l'UTC : entre minuit et 1 h/2 h à Paris, l'UTC est encore la veille.
@@ -115,6 +118,7 @@ export function useTodayTasks() {
   /** Mutation pour valider ou rejeter une tâche (côté parent) */
   const validateTask = useMutation({
     mutationFn: async ({ instanceId, approved }: { instanceId: string; approved: boolean }) => {
+      if (childModeActive) throw new Error("child_mode_active");
       const { error } = await supabase
         .from("task_instances")
         .update({
@@ -167,6 +171,7 @@ export function useTodayTasks() {
    *  Renvoie true si la pénalité vient d'être créée, false si l'instance était déjà pénalisée (rejeu). */
   const markNotDone = useMutation({
     mutationFn: async (instanceId: string): Promise<boolean> => {
+      if (childModeActive) throw new Error("child_mode_active");
       const { data, error } = await supabase.rpc("marquer_tache_non_faite", { _task_instance_id: instanceId });
       if (error) throw error;
       return data === true;

@@ -240,7 +240,10 @@ export default function ChildTaskList() {
                           {TASK_COLORS.map((color) => (
                             <button
                               key={color.id}
+                              type="button"
                               title={color.name}
+                              aria-label={color.name}
+                              aria-pressed={(tmpl.child_bg_color || "") === color.value}
                               onClick={() => handleColorChange(task.id, task.task_template_id, color.value)}
                               className={`w-6 h-6 rounded-full border transition-all ${
                                 color.value

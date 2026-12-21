@@ -1,7 +1,12 @@
+/**
+ * Définition ou changement du code PIN parental.
+ * Le serveur (set_parent_pin) hache le PIN et exige l'ancien s'il en existe un ; un ancien PIN faux compte
+ * comme un essai manqué et peut bloquer temporairement le PIN.
+ */
+
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import {
   Dialog,
   DialogContent,
@@ -11,150 +16,177 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
+import PinField from "./PinField";
 
 interface Props {
   hasExistingPin?: boolean;
   onPinSet?: () => void;
 }
 
+type Step = "old" | "enter" | "confirm";
+
 export default function SetPinDialog({ hasExistingPin, onPinSet }: Props) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const firstStep: Step = hasExistingPin ? "old" : "enter";
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"enter" | "confirm">("enter");
+  const [step, setStep] = useState<Step>(firstStep);
+  const [oldPin, setOldPin] = useState("");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const resetState = () => {
-    setStep("enter");
+    setStep(firstStep);
+    setOldPin("");
     setPin("");
     setConfirmPin("");
+    setError(null);
   };
 
-  const handlePinEntered = () => {
-    if (pin.length === 4) {
-      setStep("confirm");
-    }
+  const goTo = (next: Step) => {
+    setError(null);
+    setStep(next);
   };
 
-  const handleConfirmPin = async () => {
+  const handleSave = async () => {
+    if (confirmPin.length !== 4) return;
     if (confirmPin !== pin) {
-      toast.error(t("accountSwitcher.pinMismatch"));
+      setError(t("accountSwitcher.pinMismatch"));
       setConfirmPin("");
       return;
     }
 
     setSaving(true);
+    setError(null);
     try {
-      // Hash the PIN
-      const encoder = new TextEncoder();
-      const data = encoder.encode(pin);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data, error: rpcError } = await supabase.rpc("set_parent_pin", {
+        _old: hasExistingPin ? oldPin : null,
+        _new: pin,
+      });
+      if (rpcError) throw rpcError;
 
-      const { error } = await supabase
-        .from("profiles")
-        .update({ pin_code_hash: hashHex })
-        .eq("user_id", user?.id);
-
-      if (error) throw error;
+      if (data === "invalid_old_pin" || data === "locked") {
+        // Retour à l'ancien PIN : le nouveau devra être confirmé de nouveau.
+        setOldPin("");
+        setPin("");
+        setConfirmPin("");
+        setStep("old");
+        setError(t(data === "locked" ? "accountSwitcher.pinLockedShort" : "accountSwitcher.wrongOldPin"));
+        return;
+      }
+      if (data !== "ok") throw new Error(String(data));
 
       toast.success(t("accountSwitcher.pinSet"));
       setOpen(false);
       resetState();
       onPinSet?.();
-    } catch (error) {
-      toast.error(t("common.error"));
+    } catch {
+      setError(t("settings.deleteAccountErrors.generic"));
     } finally {
       setSaving(false);
     }
   };
 
+  const description =
+    step === "old"
+      ? t("accountSwitcher.enterOldPin")
+      : step === "enter"
+        ? t("accountSwitcher.enterNewPin")
+        : t("accountSwitcher.confirmNewPin");
+
+  const field =
+    step === "old" ? (
+      <PinField
+        key="old"
+        label={t("accountSwitcher.pinLabel")}
+        value={oldPin}
+        onChange={setOldPin}
+        error={error}
+        autoFocus
+      />
+    ) : step === "enter" ? (
+      <PinField
+        key="enter"
+        label={t("accountSwitcher.pinLabel")}
+        value={pin}
+        onChange={setPin}
+        error={error}
+        autoFocus
+      />
+    ) : (
+      <PinField
+        key="confirm"
+        label={t("accountSwitcher.pinLabel")}
+        value={confirmPin}
+        onChange={setConfirmPin}
+        disabled={saving}
+        error={error}
+        autoFocus
+      />
+    );
+
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetState(); }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
-          <Lock className="h-4 w-4" />
+          <Lock className="h-4 w-4" aria-hidden="true" />
           {hasExistingPin ? t("accountSwitcher.changePin") : t("accountSwitcher.setPin")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
+            <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
             {hasExistingPin ? t("accountSwitcher.changePin") : t("accountSwitcher.setPin")}
           </DialogTitle>
-          <DialogDescription>
-            {step === "enter"
-              ? t("accountSwitcher.enterNewPin")
-              : t("accountSwitcher.confirmNewPin")}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col items-center gap-6 py-4">
-          {step === "enter" ? (
-            <InputOTP
-              maxLength={4}
-              value={pin}
-              onChange={setPin}
-              onComplete={handlePinEntered}
-              aria-label={t("accountSwitcher.pinInputLabel")}
-            >
-              <InputOTPGroup>
-                <InputOTPSlot index={0} />
-                <InputOTPSlot index={1} />
-                <InputOTPSlot index={2} />
-                <InputOTPSlot index={3} />
-              </InputOTPGroup>
-            </InputOTP>
-          ) : (
-            <InputOTP
-              maxLength={4}
-              value={confirmPin}
-              onChange={setConfirmPin}
-              aria-label={t("accountSwitcher.pinConfirmInputLabel")}
-              onComplete={handleConfirmPin}
-              disabled={saving}
-            >
-              <InputOTPGroup>
-                <InputOTPSlot index={0} />
-                <InputOTPSlot index={1} />
-                <InputOTPSlot index={2} />
-                <InputOTPSlot index={3} />
-              </InputOTPGroup>
-            </InputOTP>
-          )}
-          {step === "enter" ? (
-            <Button
-              onClick={handlePinEntered}
-              disabled={pin.length !== 4}
-              className="w-full"
-            >
+        <form
+          className="flex flex-col items-center gap-6 py-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step === "old" && oldPin.length === 4) goTo("enter");
+            else if (step === "enter" && pin.length === 4) goTo("confirm");
+            else if (step === "confirm") void handleSave();
+          }}
+        >
+          {field}
+          {step === "old" && (
+            <Button type="submit" disabled={oldPin.length !== 4} className="w-full">
               {t("common.next")}
             </Button>
-          ) : (
-            <div className="flex gap-2 w-full">
+          )}
+          {step === "enter" && (
+            <div className="flex w-full gap-2">
+              {hasExistingPin && (
+                <Button type="button" variant="outline" onClick={() => { setPin(""); goTo("old"); }} className="flex-1">
+                  {t("common.back")}
+                </Button>
+              )}
+              <Button type="submit" disabled={pin.length !== 4} className="flex-1">
+                {t("common.next")}
+              </Button>
+            </div>
+          )}
+          {step === "confirm" && (
+            <div className="flex w-full gap-2">
               <Button
+                type="button"
                 variant="outline"
-                onClick={() => { setStep("enter"); setConfirmPin(""); }}
+                onClick={() => { setConfirmPin(""); goTo("enter"); }}
                 className="flex-1"
               >
                 {t("common.back")}
               </Button>
-              <Button
-                onClick={handleConfirmPin}
-                disabled={confirmPin.length !== 4 || saving}
-                className="flex-1"
-              >
+              <Button type="submit" disabled={confirmPin.length !== 4 || saving} className="flex-1">
                 {saving ? t("common.saving") : t("common.save")}
               </Button>
             </div>
           )}
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

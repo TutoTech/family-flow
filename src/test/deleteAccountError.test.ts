@@ -3,7 +3,7 @@ import { classifyDeleteAccountError } from "@/lib/deleteAccountError";
 import fr from "@/i18n/fr.json";
 import en from "@/i18n/en.json";
 
-const KINDS = ["unauthorized", "parentOnly", "lastParentWithChildren", "deleteFailed", "generic"] as const;
+const KINDS = ["unauthorized", "parentOnly", "lastParentWithChildren", "deleteFailed", "pinProofRequired", "generic"] as const;
 
 describe("classifyDeleteAccountError", () => {
   it("401 / unauthorized : session expirée", () => {
@@ -22,6 +22,10 @@ describe("classifyDeleteAccountError", () => {
 
   it("500 / delete_failed : échec de la suppression", () => {
     expect(classifyDeleteAccountError(500, "delete_failed")).toBe("deleteFailed");
+  });
+
+  it("403 / pin_proof_required : preuve PIN parentale manquante", () => {
+    expect(classifyDeleteAccountError(403, "pin_proof_required")).toBe("pinProofRequired");
   });
 
   it("réponse sans code exploitable ou erreur réseau : message générique", () => {

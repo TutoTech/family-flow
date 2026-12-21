@@ -13,6 +13,9 @@ import { LogOut, Home, Settings, Menu } from "lucide-react";
 import logo from "@/assets/logo.png";
 import NotificationBell from "@/components/dashboard/NotificationBell";
 import AccountSwitcher from "@/components/dashboard/AccountSwitcher";
+import PinUnlockDialog from "@/components/dashboard/PinUnlockDialog";
+import { useProfileSwitch } from "@/hooks/useProfileSwitch";
+import { getEffectiveRole } from "@/lib/effectiveRole";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   Sheet,
@@ -30,6 +33,9 @@ interface Props {
 export default function DashboardLayout({ children, title }: Props) {
   const { t } = useTranslation();
   const { signOut, role } = useAuth();
+  const { isImpersonating, activeProfile } = useProfileSwitch();
+  // Les accès parent (paramètres) suivent le profil affiché : rien en mode enfant.
+  const effectiveRole = getEffectiveRole(role, isImpersonating, activeProfile);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -57,7 +63,7 @@ export default function DashboardLayout({ children, title }: Props) {
             <AccountSwitcher />
             <ThemeToggle />
             <NotificationBell />
-            {role === "parent" && (
+            {effectiveRole === "parent" && (
               <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("nav.settings")} onClick={() => navigate("/settings")}>
                 <Settings className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -89,7 +95,7 @@ export default function DashboardLayout({ children, title }: Props) {
                     <Home className="h-4 w-4" aria-hidden="true" />
                     {t("nav.home")}
                   </Button>
-                  {role === "parent" && (
+                  {effectiveRole === "parent" && (
                     <Button variant="ghost" className="justify-start gap-2" onClick={() => { setOpen(false); navigate("/settings"); }}>
                       <Settings className="h-4 w-4" aria-hidden="true" />
                       {t("nav.settings")}
@@ -113,6 +119,7 @@ export default function DashboardLayout({ children, title }: Props) {
       <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-8">
         {children}
       </main>
+      <PinUnlockDialog />
     </div>
   );
 }

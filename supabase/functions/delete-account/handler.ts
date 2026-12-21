@@ -11,6 +11,7 @@ export type DeleteAccountErrorCode =
   | "unauthorized"
   | "parent_only"
   | "last_parent_with_children"
+  | "pin_proof_required"
   | "delete_failed"
   | "internal_error";
 
@@ -19,6 +20,8 @@ export interface UserClientLike {
   auth: {
     getUser(): PromiseLike<{ data: { user: { id: string } | null }; error: unknown }>;
   };
+  /** Preuve PIN parentale récente (5 minutes), évaluée par la base avec le jeton de l'appelant. */
+  rpc(fn: "has_recent_parent_pin"): PromiseLike<{ data: unknown; error: unknown }>;
 }
 
 export interface AdminClientLike {
@@ -91,6 +94,12 @@ export async function handleDeleteAccount(
 
     if (roleData?.role !== "parent") {
       return erreur("Only parents can delete their account", "parent_only", 403);
+    }
+
+    // Action réservée au parent : preuve PIN récente exigée côté serveur, avant toute autre lecture.
+    const { data: pinOk, error: pinError } = await userClient.rpc("has_recent_parent_pin");
+    if (pinError || pinOk !== true) {
+      return erreur("pin_proof_required", "pin_proof_required", 403);
     }
 
     // Le dernier parent d'un foyer qui contient encore un enfant ne peut pas partir seul : il laisserait des enfants

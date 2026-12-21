@@ -84,7 +84,10 @@ function creerEspion(options: Options = {}): Espion {
     rpc(fn: "verify_parent_pin_attempt", args: { _user_id: string; _pin_hash: string }) {
       journal.push(`rpc:${fn}`);
       rpcAppels.push(args);
-      return Promise.resolve(options.rpcError ? { data: null, error: { message: "rpc" } } : { data: options.rpcResult ?? "ok", error: null });
+      // Comme la vraie RPC : « no_pin » quand aucun PIN n'est enregistré côté serveur (options.pinHash absent).
+      return Promise.resolve(options.rpcError
+        ? { data: null, error: { message: "rpc" } }
+        : { data: options.rpcResult ?? (options.pinHash ? "ok" : "no_pin"), error: null });
     },
     storage: {
       from(bucket: string) {
@@ -177,7 +180,7 @@ Deno.test("nominal_parent_sans_pin_supprime_enfant_et_avatar_200", async () => {
   const { status, corps } = await appeler(espion, requete({ child_id: CHILD }));
   assertEquals(status, 200);
   assertEquals(corps, { success: true });
-  assertEquals(espion.rpcAppels, [], "aucune RPC sans PIN configuré");
+  assertEquals(espion.rpcAppels, [{ _user_id: PARENT, _pin_hash: "" }], "le serveur confirme l'absence de PIN (no_pin)");
   assertEquals(espion.removeAppels, [[`${CHILD}/avatar`]]);
   assertEquals(espion.deleteUserAppels, [CHILD]);
   const iList = espion.journal.indexOf(`storage.list:avatars/${CHILD}`);
@@ -185,6 +188,16 @@ Deno.test("nominal_parent_sans_pin_supprime_enfant_et_avatar_200", async () => {
   const iDelete = espion.journal.indexOf("auth.deleteUser");
   assertEquals(iList >= 0 && iList < iRemove && iRemove < iDelete, true, "list, remove puis deleteUser");
   assertEquals(espion.mutations, []);
+});
+
+Deno.test("pin_serveur_exige_meme_sans_colonne_profil", async () => {
+  // Le PIN n'existe que côté serveur (aucune colonne lue dans profiles) : la saisie reste exigée.
+  const espion = creerEspion({ rpcResult: "invalid_pin" });
+  const { status, corps } = await appeler(espion, requete({ child_id: CHILD }));
+  assertEquals(status, 403);
+  assertEquals(corps.code, "invalid_pin");
+  assertEquals(espion.rpcAppels.length, 1);
+  aucunEffet(espion);
 });
 
 Deno.test("nominal_parent_avec_pin_valide_sans_avatar_200", async () => {

@@ -142,7 +142,7 @@ export default function SavingsGoalCard() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Progress value={progress} className="h-3" />
+                  <Progress value={progress} className="h-3" aria-label={goal.title} />
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span className="font-data tabular-nums">
                       {walletBalance.toFixed(2)}{symbol} / {goal.target_amount.toFixed(2)}{symbol}

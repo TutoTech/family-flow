@@ -114,7 +114,9 @@ export default function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={t("notifications.title")}>
+        <Button variant="ghost" size="icon" className="relative">
+          {/* Nom accessible = « Notifications » suivi du compteur visible (le texte affiché fait partie du nom). */}
+          <span className="sr-only">{t("notifications.title")}</span>
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 && (
             <Badge

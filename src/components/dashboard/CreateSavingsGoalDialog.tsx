@@ -56,8 +56,9 @@ export default function CreateSavingsGoalDialog({ open, onOpenChange }: Props) {
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label>{t("savingsGoals.goalName")}</Label>
+            <Label htmlFor="savings-goal-title">{t("savingsGoals.goalName")}</Label>
             <Input
+              id="savings-goal-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("savingsGoals.goalNamePlaceholder")}
@@ -65,12 +66,13 @@ export default function CreateSavingsGoalDialog({ open, onOpenChange }: Props) {
           </div>
 
           <div>
-            <Label>{t("savingsGoals.chooseIcon")}</Label>
-            <div className="flex flex-wrap gap-2 mt-1.5">
+            <Label id="savings-goal-icon-label">{t("savingsGoals.chooseIcon")}</Label>
+            <div className="flex flex-wrap gap-2 mt-1.5" role="group" aria-labelledby="savings-goal-icon-label">
               {ICON_OPTIONS.map((ic) => (
                 <button
                   key={ic}
                   type="button"
+                  aria-pressed={icon === ic}
                   onClick={() => setIcon(ic)}
                   className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center border transition-colors ${
                     icon === ic ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"
@@ -83,8 +85,9 @@ export default function CreateSavingsGoalDialog({ open, onOpenChange }: Props) {
           </div>
 
           <div>
-            <Label>{t("savingsGoals.targetAmount")} ({symbol})</Label>
+            <Label htmlFor="savings-goal-amount">{t("savingsGoals.targetAmount")} ({symbol})</Label>
             <Input
+              id="savings-goal-amount"
               type="number"
               min="0.01"
               step="0.01"

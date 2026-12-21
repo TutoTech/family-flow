@@ -185,7 +185,9 @@ class Monde {
         if (fn === "verify_parent_pin_attempt") {
           this.journal.push("rpc:verify_parent_pin_attempt");
           this.appelsPin++;
-          return { data: this.verdictsPin.shift() ?? "ok", error: null };
+          // Comme la vraie RPC : « no_pin » quand aucun PIN n'est enregistré côté serveur (pin_code_hash simulé vide).
+          const pinEnregistre = !!this.profils.get(String((args as { _user_id?: unknown })._user_id))?.pin_code_hash;
+          return { data: this.verdictsPin.shift() ?? (pinEnregistre ? "ok" : "no_pin"), error: null };
         }
         this.journal.push("rpc:begin_family_deletion:attente");
         if (this.verrouEnvoi) await this.verrouEnvoi; // FOR UPDATE attend le FOR SHARE de l'envoi admis
@@ -401,7 +403,17 @@ Deno.test("sans_pin_configure", async () => {
   const monde = new Monde();
   const { status } = await appeler(monde, requete({ pin: "9999" }));
   assertEquals(status, 200);
-  assertEquals(monde.appelsPin, 0, "aucune RPC de PIN sans PIN configuré");
+  assertEquals(monde.appelsPin, 1, "le serveur confirme l'absence de PIN (no_pin)");
+});
+
+Deno.test("pin_serveur_exige_meme_sans_colonne_profil", async () => {
+  // Le PIN n'existe que côté serveur (aucune colonne lue dans profiles) : la saisie reste exigée.
+  const monde = new Monde();
+  monde.verdictsPin = ["invalid_pin"];
+  const { status, corps } = await appeler(monde, requete({ pin: "0000" }));
+  assertEquals(status, 403);
+  assertEquals(corps.code, "invalid_pin");
+  aucunEffet(monde);
 });
 
 Deno.test("storage_limite_au_foyer", async () => {

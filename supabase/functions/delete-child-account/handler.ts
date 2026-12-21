@@ -73,7 +73,7 @@ function erreur(message: string, code: DeleteChildAccountErrorCode, status: numb
   return json({ error: message, code }, status, extraHeaders);
 }
 
-/** SHA-256 hexadécimal, même format que profiles.pin_code_hash (voir SetPinDialog). */
+/** SHA-256 hexadécimal du PIN : format attendu par verify_parent_pin_attempt (voir private.check_parent_pin). */
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -136,30 +136,28 @@ export async function handleDeleteChildAccount(
       return erreur("Only parents can delete a child account", "parent_only", 403);
     }
 
-    // Le hash du PIN reste côté serveur : il n'est jamais renvoyé au navigateur.
     const { data: callerProfile } = await adminClient
-      .from("profiles").select("family_id, pin_code_hash").eq("user_id", user.id).maybeSingle();
+      .from("profiles").select("family_id").eq("user_id", user.id).maybeSingle();
     if (!callerProfile?.family_id) {
       return erreur("Not in the same family", "not_same_family", 403);
     }
 
-    if (callerProfile.pin_code_hash) {
-      // Une absence de PIN ou une saisie invalide consomme une tentative (hash vide, jamais égal).
-      const pinHash = typeof pin === "string" && /^\d{4}$/.test(pin) ? await sha256Hex(pin) : "";
-      const { data: verdict, error: rpcError } = await adminClient.rpc("verify_parent_pin_attempt", {
-        _user_id: user.id,
-        _pin_hash: pinHash,
-      });
-      if (rpcError) {
-        console.error("PIN verification failed:", rpcError);
-        return erreur("Internal server error", "internal_error", 500);
-      }
-      if (verdict === "rate_limited") {
-        return erreur("Too many PIN attempts", "pin_rate_limited", 429, { "Retry-After": "900" });
-      }
-      if (verdict !== "ok") {
-        return erreur("Invalid PIN", "invalid_pin", 403);
-      }
+    // Le PIN est vérifié par le serveur (private.parent_pins, jamais lu ici) : « no_pin » signifie qu'aucun PIN
+    // n'est configuré. Une saisie absente ou invalide consomme une tentative (hash vide, jamais égal).
+    const pinHash = typeof pin === "string" && /^\d{4}$/.test(pin) ? await sha256Hex(pin) : "";
+    const { data: verdict, error: rpcError } = await adminClient.rpc("verify_parent_pin_attempt", {
+      _user_id: user.id,
+      _pin_hash: pinHash,
+    });
+    if (rpcError) {
+      console.error("PIN verification failed:", rpcError);
+      return erreur("Internal server error", "internal_error", 500);
+    }
+    if (verdict === "rate_limited") {
+      return erreur("Too many PIN attempts", "pin_rate_limited", 429, { "Retry-After": "900" });
+    }
+    if (verdict !== "ok" && verdict !== "no_pin") {
+      return erreur("Invalid PIN", "invalid_pin", 403);
     }
 
     const { data: childProfile } = await adminClient

@@ -12,6 +12,8 @@ import en from "@/i18n/en.json";
 const mocks = vi.hoisted(() => ({
   role: "parent" as "parent" | "child",
   isImpersonating: false,
+  // Rôle du profil affiché pendant l'impersonation (un autre parent, ou un enfant en mode enfant).
+  impersonatedRole: "parent" as "parent" | "child",
   pinHash: null as string | null,
   getSession: vi.fn(),
   signOut: vi.fn(),
@@ -21,10 +23,11 @@ const mocks = vi.hoisted(() => ({
   updateResult: { error: null as { message: string } | null },
 }));
 
-// Base doublée : réglages du foyer et profil (le hash du PIN n'y sert qu'à savoir si un PIN existe).
+// Base doublée : réglages du foyer, et présence d'un PIN via la RPC has_parent_pin (le hash n'est plus lisible).
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: mocks.getSession, signOut: mocks.signOut },
+    rpc: async (fn: string) => (fn === "has_parent_pin" ? { data: mocks.pinHash !== null, error: null } : { data: null, error: null }),
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
@@ -38,7 +41,7 @@ vi.mock("@/integrations/supabase/client", () => ({
               },
               error: null,
             }
-            : { data: { pin_code_hash: mocks.pinHash }, error: null }),
+            : { data: null, error: null }),
         }),
       }),
       update: (payload: unknown) => ({
@@ -53,7 +56,14 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "p1" }, profile: { family_id: "fam-1" }, role: mocks.role }),
 }));
-vi.mock("@/hooks/useProfileSwitch", () => ({ useProfileSwitch: () => ({ isImpersonating: mocks.isImpersonating }) }));
+vi.mock("@/hooks/useProfileSwitch", () => ({
+  useProfileSwitch: () => ({
+    isImpersonating: mocks.isImpersonating,
+    activeProfile: mocks.isImpersonating
+      ? { userId: "autre", name: "Autre", role: mocks.impersonatedRole }
+      : { userId: "p1", name: "Parent", role: mocks.role },
+  }),
+}));
 vi.mock("@/hooks/useSkin", () => ({ useSkin: () => ({ skin: "maison", setSkin: vi.fn() }) }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }));
@@ -116,6 +126,7 @@ beforeEach(() => {
   mocks.updateResult = { error: null };
   mocks.role = "parent";
   mocks.isImpersonating = false;
+  mocks.impersonatedRole = "parent";
   mocks.pinHash = null;
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -250,7 +261,7 @@ describe("FamilySettings : suppression du foyer", () => {
     expect(screen.queryByRole("button", { name: MOTS.fr.ouvrir })).not.toBeInTheDocument();
   });
 
-  it("action_absente_en_impersonation : le parent qui agit au nom d'un enfant ne voit pas l'action", async () => {
+  it("action_absente_en_impersonation : le parent qui affiche le profil d'un autre parent ne voit pas l'action", async () => {
     mocks.isImpersonating = true;
     await afficher("fr");
     expect(await screen.findByRole("button", { name: "Supprimer mon compte" })).toBeInTheDocument();
@@ -426,6 +437,16 @@ describe("FamilySettings : export des données du foyer", () => {
     expect(await screen.findByRole("button", { name: "Supprimer mon compte" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: fr.settings.exportDataButton })).not.toBeInTheDocument();
     expect(screen.queryByText(fr.settings.exportDataTitle)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("parametres_redirigent_en_mode_enfant : aucune section ni requête, retour au tableau de bord", async () => {
+    mocks.isImpersonating = true;
+    mocks.impersonatedRole = "child";
+    await afficher("fr");
+    expect(await screen.findByText("Tableau de bord")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Supprimer mon compte" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: fr.settings.exportDataButton })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

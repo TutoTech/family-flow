@@ -7,6 +7,7 @@
 import { useState, useEffect, createContext, useContext, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { clearStoredChildMode } from "@/lib/childMode";
 
 type AppRole = "parent" | "child";
 
@@ -159,8 +160,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Déconnexion de l'utilisateur */
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    // Le mode enfant de cette session est fermé côté serveur avant la déconnexion (au mieux : la session
+    // révoquée ne peut de toute façon plus rien écrire), puis l'état local est effacé dans tous les cas.
+    try {
+      await supabase.rpc("revoke_child_mode");
+    } catch {
+      // Réseau absent : la déconnexion locale reste prioritaire.
+    }
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } finally {
+      clearStoredChildMode();
+    }
   };
 
   /** Envoie un email de réinitialisation du mot de passe */

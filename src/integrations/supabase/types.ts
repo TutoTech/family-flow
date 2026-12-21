@@ -825,6 +825,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_child_mode: {
+        Args: { _child_user_id: string }
+        Returns: undefined
+      }
       activate_vacation_mode: {
         Args: { _family_id: string }
         Returns: undefined
@@ -844,11 +848,21 @@ export type Database = {
         Args: { _family_id: string }
         Returns: undefined
       }
+      get_active_child_mode: { Args: never; Returns: string | null }
       get_child_login_email: {
         Args: { _child_name: string; _invite_code: string }
         Returns: string
       }
+      get_family_pins: {
+        Args: never
+        Returns: {
+          has_pin: boolean
+          user_id: string
+        }[]
+      }
       get_user_family_id: { Args: { _user_id: string }; Returns: string }
+      has_parent_pin: { Args: never; Returns: boolean }
+      has_recent_parent_pin: { Args: { _user_id?: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -861,6 +875,20 @@ export type Database = {
         Returns: {
           joined_family_id: string
           joined_family_name: string
+        }[]
+      }
+      revoke_child_mode: { Args: never; Returns: undefined }
+      revoke_parent_pin_proof: { Args: never; Returns: undefined }
+      set_parent_pin: {
+        Args: { _new: string; _old: string | null }
+        Returns: string
+      }
+      verify_parent_pin: {
+        Args: { _pin: string; _target_user_id?: string }
+        Returns: {
+          locked_until: string | null
+          remaining_attempts: number
+          valid: boolean
         }[]
       }
       lookup_family_by_invite_code: {

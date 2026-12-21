@@ -6,6 +6,8 @@
 
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
+import { getEffectiveRole } from "@/lib/effectiveRole";
+import ChildModeGate from "@/components/dashboard/ChildModeGate";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import ParentDashboard from "@/components/dashboard/ParentDashboard";
 import ChildDashboard from "@/components/dashboard/ChildDashboard";
@@ -27,11 +29,15 @@ export default function Dashboard() {
   }
 
   // Détermine le rôle et le nom à afficher (impersoné ou réel)
-  const effectiveRole = isImpersonating ? activeProfile?.role : role;
+  const effectiveRole = getEffectiveRole(role, isImpersonating, activeProfile);
   const effectiveName = isImpersonating ? activeProfile?.name : profile?.name;
 
   if (effectiveRole === "child") {
-    return <ChildDashboard name={effectiveName ?? "Enfant"} />;
+    return (
+      <ChildModeGate>
+        <ChildDashboard name={effectiveName ?? "Enfant"} />
+      </ChildModeGate>
+    );
   }
 
   return <ParentDashboard name={effectiveName ?? "Parent"} />;

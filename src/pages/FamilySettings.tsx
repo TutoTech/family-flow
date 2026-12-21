@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { Save, ArrowLeft, DollarSign, Flame, AlertTriangle, Clock, Camera, Globe, Coins, Shield, Trash2, KeyRound, CheckCircle2, Palette, Download, History } from "lucide-react";
 import SetPinDialog from "@/components/dashboard/SetPinDialog";
+import { getEffectiveRole } from "@/lib/effectiveRole";
 import DeleteFamilyDialog from "@/components/dashboard/DeleteFamilyDialog";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 import { CURRENCIES, CurrencyCode } from "@/hooks/useCurrency";
@@ -62,7 +63,8 @@ export default function FamilySettingsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const { isImpersonating } = useProfileSwitch();
+  const { isImpersonating, activeProfile } = useProfileSwitch();
+  const effectiveRole = getEffectiveRole(role, isImpersonating, activeProfile);
   const [familyOpen, setFamilyOpen] = useState(false);
   // Refus 409 « dernier parent » : le dialogue du foyer s'ouvre avec l'explication, sans rien envoyer avant confirmation.
   const [lastParentNotice, setLastParentNotice] = useState(false);
@@ -135,14 +137,10 @@ export default function FamilySettingsPage() {
 
   useEffect(() => {
     if (!user?.id) return;
-    supabase
-      .from("profiles")
-      .select("pin_code_hash")
-      .eq("user_id", user.id)
-      .single()
-      .then(({ data }) => {
-        setHasPin(!!data?.pin_code_hash);
-      });
+    // Seule la présence du PIN est lisible, jamais son hash.
+    supabase.rpc("has_parent_pin").then(({ data }) => {
+      setHasPin(data === true);
+    });
   }, [user?.id]);
 
   useEffect(() => {
@@ -263,7 +261,7 @@ export default function FamilySettingsPage() {
 
   const currencySymbol = CURRENCIES.find((c) => c.code === settings?.currency)?.symbol ?? "€";
 
-  if (role !== "parent") {
+  if (effectiveRole !== "parent") {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -669,8 +667,19 @@ export default function FamilySettingsPage() {
             </CardTitle>
             <CardDescription>{t("settings.pinDesc")}</CardDescription>
           </CardHeader>
-          <CardContent>
-            <SetPinDialog hasExistingPin={hasPin} onPinSet={() => setHasPin(true)} />
+          <CardContent className="space-y-3">
+            {!hasPin && (
+              <p className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+                {t("accountSwitcher.pinSetupRequired")}
+              </p>
+            )}
+            <SetPinDialog
+              hasExistingPin={hasPin}
+              onPinSet={() => {
+                setHasPin(true);
+                queryClient.invalidateQueries({ queryKey: ["family-members"] });
+              }}
+            />
           </CardContent>
         </Card>
 

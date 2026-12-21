@@ -59,7 +59,7 @@ export default function LevelProgressCard() {
                 {nextLevel.icon} {t(`level.levels.${nextLevel.name}`)}
               </span>
             </div>
-            <Progress value={progress} className="h-3" />
+            <Progress value={progress} className="h-3" aria-label={t("level.nextLevel")} />
             <p className="text-xs text-muted-foreground text-center">
               {t("level.pointsToGo", { points: pointsToNextLevel })}
             </p>

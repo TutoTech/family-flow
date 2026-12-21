@@ -14,6 +14,11 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
+-- (la preuve elle-même est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash, last_verified_at)
+select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do update set last_verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
