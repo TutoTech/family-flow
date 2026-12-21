@@ -194,7 +194,7 @@
     "invalidLinkDesc": "Ce lien de réinitialisation est invalide ou expiré.",
     "success": "Succès",
     "childFamilyCode": "Code du foyer",
-    "childFamilyCodePlaceholder": "Ex : a1b2c3d4",
+    "childFamilyCodePlaceholder": "Ex : 3f9a1c07b2e4",
     "childNamePlaceholder": "Ton prénom",
     "childNotFound": "Aucun enfant trouvé avec ce prénom dans ce foyer."
   },
@@ -258,7 +258,7 @@
     "joinTitle": "Rejoindre un foyer",
     "joinDesc": "Entrez le code d'invitation partagé par un parent du foyer.",
     "inviteCode": "Code d'invitation",
-    "inviteCodePlaceholder": "Ex: a1b2c3d4",
+    "inviteCodePlaceholder": "Ex : 3f9a1c07b2e4",
     "searching": "Recherche…",
     "join": "Rejoindre",
     "invalidCode": "Code invalide",
