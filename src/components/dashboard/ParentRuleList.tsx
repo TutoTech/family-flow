@@ -55,8 +55,8 @@ export default function ParentRuleList() {
             <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)} className="gap-1 hidden sm:flex" disabled={isImpersonating}>
               <Plus className="h-4 w-4" />{t("penalties.rule")}
             </Button>
-            <Button size="icon" variant="outline" onClick={() => setCreateOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("penalties.rule")}>
-              <Plus className="h-4 w-4" />
+            <Button size="icon" variant="outline" onClick={() => setCreateOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("penalties.rule")} aria-label={t("penalties.addRule")}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </CardHeader>
@@ -88,8 +88,8 @@ export default function ParentRuleList() {
                   {!isImpersonating && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                          <MoreVertical className="h-4 w-4" />
+                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" aria-label={t("common.actionsFor", { title: rule.label })}>
+                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">

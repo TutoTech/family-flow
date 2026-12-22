@@ -128,6 +128,7 @@ export default function ParentDashboard({ name }: Props) {
                 checked={isVacationMode}
                 onCheckedChange={handleVacationToggle}
                 disabled={toggleVacationMode.isPending}
+                aria-label={t("vacationMode.title")}
               />
             </div>
 

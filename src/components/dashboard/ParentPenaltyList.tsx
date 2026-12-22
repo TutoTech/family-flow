@@ -39,8 +39,8 @@ export default function ParentPenaltyList() {
             <Button size="sm" variant="outline" onClick={() => setBonusOpen(true)} className="gap-1 hidden sm:flex" disabled={isImpersonating}>
               <HeartHandshake className="h-4 w-4" />{t("adjustments.removeBonusButton")}
             </Button>
-            <Button size="icon" variant="outline" onClick={() => setBonusOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("adjustments.removeBonusButton")}>
-              <HeartHandshake className="h-4 w-4" />
+            <Button size="icon" variant="outline" onClick={() => setBonusOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("adjustments.removeBonusButton")} aria-label={t("adjustments.removeBonusButton")}>
+              <HeartHandshake className="h-4 w-4" aria-hidden="true" />
             </Button>
 
             <Button size="sm" onClick={() => setApplyOpen(true)} className="gap-1" disabled={isImpersonating}>

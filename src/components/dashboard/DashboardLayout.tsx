@@ -6,6 +6,7 @@
 
 import { ReactNode, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { LogOut, Home, Settings, Menu } from "lucide-react";
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export default function DashboardLayout({ children, title }: Props) {
+  const { t } = useTranslation();
   const { signOut, role } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -56,14 +58,14 @@ export default function DashboardLayout({ children, title }: Props) {
             <ThemeToggle />
             <NotificationBell />
             {role === "parent" && (
-              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Paramètres" onClick={() => navigate("/settings")}>
+              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("nav.settings")} onClick={() => navigate("/settings")}>
                 <Settings className="h-4 w-4" aria-hidden="true" />
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Accueil" onClick={() => navigate("/dashboard")}>
+            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("nav.home")} onClick={() => navigate("/dashboard")}>
               <Home className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Déconnexion" onClick={handleSignOut}>
+            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("nav.signOut")} onClick={handleSignOut}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
@@ -74,32 +76,32 @@ export default function DashboardLayout({ children, title }: Props) {
             <NotificationBell />
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Menu">
+                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("nav.menu")}>
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-[260px] p-4">
                 <SheetHeader className="mb-4">
-                  <SheetTitle className="text-left">Menu</SheetTitle>
+                  <SheetTitle className="text-left">{t("nav.menu")}</SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-2">
                   <Button variant="ghost" className="justify-start gap-2" onClick={() => { setOpen(false); navigate("/dashboard"); }}>
-                    <Home className="h-4 w-4" />
-                    Accueil
+                    <Home className="h-4 w-4" aria-hidden="true" />
+                    {t("nav.home")}
                   </Button>
                   {role === "parent" && (
                     <Button variant="ghost" className="justify-start gap-2" onClick={() => { setOpen(false); navigate("/settings"); }}>
-                      <Settings className="h-4 w-4" />
-                      Paramètres
+                      <Settings className="h-4 w-4" aria-hidden="true" />
+                      {t("nav.settings")}
                     </Button>
                   )}
                   <div className="flex items-center justify-between px-4 py-2">
-                    <span className="text-sm text-muted-foreground">Thème</span>
+                    <span className="text-sm text-muted-foreground">{t("theme.label")}</span>
                     <ThemeToggle />
                   </div>
                   <Button variant="ghost" className="justify-start gap-2 text-destructive" onClick={handleSignOut}>
-                    <LogOut className="h-4 w-4" />
-                    Déconnexion
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    {t("nav.signOut")}
                   </Button>
                 </div>
               </SheetContent>

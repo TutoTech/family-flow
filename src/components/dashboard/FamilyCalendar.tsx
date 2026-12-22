@@ -110,14 +110,14 @@ export default function FamilyCalendar() {
             {t("calendar.title")}
           </CardTitle>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth((m) => subMonths(m, 1))}>
-              <ChevronLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon" aria-label={t("calendar.previousMonth")} onClick={() => setCurrentMonth((m) => subMonths(m, 1))}>
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <span className="text-sm font-medium min-w-[140px] text-center capitalize">
               {format(currentMonth, "MMMM yyyy", { locale })}
             </span>
-            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth((m) => addMonths(m, 1))}>
-              <ChevronRight className="h-4 w-4" />
+            <Button variant="ghost" size="icon" aria-label={t("calendar.nextMonth")} onClick={() => setCurrentMonth((m) => addMonths(m, 1))}>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
