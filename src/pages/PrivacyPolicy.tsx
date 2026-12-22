@@ -12,7 +12,7 @@ const PrivacyPolicy = () => {
           {t("common.back")}
         </Link>
         <h1 className="text-3xl font-extrabold font-display text-foreground mb-2">{t("legal.privacyTitle")}</h1>
-        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour&nbsp;: 20/12/2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour&nbsp;: 22/12/2026</p>
 
         <div className="space-y-8 text-foreground font-body leading-relaxed">
           <section>
@@ -71,6 +71,7 @@ const PrivacyPolicy = () => {
             <ul className="list-disc pl-6 space-y-2 mt-3">
               <li><strong>Membres du foyer</strong> : les parents ont accès aux données de progression de leurs enfants (tâches, points, photos de preuve).</li>
               <li><strong>Sous-traitants techniques</strong> : hébergement (Supabase / [hébergeur]), prestataire de paiement ([Stripe / autre]), service de notifications push.</li>
+              <li><strong>Suivi des erreurs (Sentry)</strong>&nbsp;: lorsqu'une erreur technique survient, un rapport est transmis à notre prestataire de suivi des erreurs Sentry afin de diagnostiquer et corriger le problème. Ce rapport contient le message d'erreur, la page concernée, le type de navigateur et de système d'exploitation, les dernières actions techniques précédant l'erreur et, pour une partie des visites, des mesures de performance. Avant l'envoi, l'application retire les identifiants des membres du foyer, les libellés des éléments d'interface, les paramètres des adresses web, les cookies et les messages de la console. L'adresse IP de connexion peut être reçue par ce prestataire lors de la transmission.</li>
               <li><strong>Autorités compétentes</strong> : en cas d'obligation légale.</li>
             </ul>
             <p className="mt-2">Aucune donnée n'est vendue à des tiers. Aucune donnée n'est transférée à des fins publicitaires.</p>
