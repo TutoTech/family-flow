@@ -46,25 +46,27 @@ export default function ChildDashboard({ name }: Props) {
    * (les couleurs suivent donc automatiquement le skin actif).
    * tâches → success, pénalités → destructive, règles → secondary,
    * récompenses → brass, épargne → info, historique → neutre.
+   * Le libellé reste en `foreground` (contraste AA dans tous les skins) ;
+   * la couleur de section passe par le fond, la bordure et l'anneau.
    */
   const TABS = useMemo(() => [
     { id: "tasks", label: t("childDashboard.tabs.tasks"), icon: CheckCircle2, emoji: "📝",
-      colorClass: "text-success bg-success/10 hover:bg-success/20 border border-success/25",
-      activeClass: "bg-success text-success-foreground shadow-md shadow-success/20 border-transparent ring-2 ring-success/50 ring-offset-2 ring-offset-background" },
+      colorClass: "text-foreground bg-success/10 hover:bg-success/20 border border-success/40",
+      activeClass: "text-foreground font-semibold bg-success/25 border border-success shadow-md shadow-success/20 ring-2 ring-success/50 ring-offset-2 ring-offset-background" },
     { id: "penalties", label: t("childDashboard.tabs.penalties"), icon: AlertTriangle, emoji: "🚨",
-      colorClass: "text-destructive bg-destructive/10 hover:bg-destructive/20 border border-destructive/25",
-      activeClass: "bg-destructive text-destructive-foreground shadow-md shadow-destructive/20 border-transparent ring-2 ring-destructive/50 ring-offset-2 ring-offset-background" },
+      colorClass: "text-foreground bg-destructive/10 hover:bg-destructive/20 border border-destructive/40",
+      activeClass: "text-foreground font-semibold bg-destructive/25 border border-destructive shadow-md shadow-destructive/20 ring-2 ring-destructive/50 ring-offset-2 ring-offset-background" },
     { id: "rules", label: t("childDashboard.tabs.rules"), icon: Shield, emoji: "📜",
-      colorClass: "text-secondary bg-secondary/10 hover:bg-secondary/20 border border-secondary/25",
-      activeClass: "bg-secondary text-secondary-foreground shadow-md shadow-secondary/20 border-transparent ring-2 ring-secondary/50 ring-offset-2 ring-offset-background" },
+      colorClass: "text-foreground bg-secondary/10 hover:bg-secondary/20 border border-secondary/40",
+      activeClass: "text-foreground font-semibold bg-secondary/25 border border-secondary shadow-md shadow-secondary/20 ring-2 ring-secondary/50 ring-offset-2 ring-offset-background" },
     { id: "rewards", label: t("childDashboard.tabs.rewards"), icon: Gift, emoji: "🎁",
-      colorClass: "text-brass bg-brass/10 hover:bg-brass/20 border border-brass/25",
-      activeClass: "bg-brass text-brass-foreground shadow-md shadow-brass/20 border-transparent ring-2 ring-brass/50 ring-offset-2 ring-offset-background" },
+      colorClass: "text-foreground bg-brass/10 hover:bg-brass/20 border border-brass/40",
+      activeClass: "text-foreground font-semibold bg-brass/25 border border-brass shadow-md shadow-brass/20 ring-2 ring-brass/50 ring-offset-2 ring-offset-background" },
     { id: "savings", label: t("childDashboard.tabs.savings"), icon: Target, emoji: "🎯",
-      colorClass: "text-info bg-info/10 hover:bg-info/20 border border-info/25",
-      activeClass: "bg-info text-info-foreground shadow-md shadow-info/20 border-transparent ring-2 ring-info/50 ring-offset-2 ring-offset-background" },
+      colorClass: "text-foreground bg-info/10 hover:bg-info/20 border border-info/40",
+      activeClass: "text-foreground font-semibold bg-info/25 border border-info shadow-md shadow-info/20 ring-2 ring-info/50 ring-offset-2 ring-offset-background" },
     { id: "history", label: t("childDashboard.tabs.history"), icon: History, emoji: "🕰️",
-      colorClass: "text-muted-foreground bg-muted/60 hover:bg-muted border border-border",
+      colorClass: "text-foreground bg-muted/60 hover:bg-muted border border-border",
       activeClass: "bg-foreground text-background shadow-md border-transparent ring-2 ring-ring/40 ring-offset-2 ring-offset-background" },
   ], [t]);
 
@@ -163,7 +165,7 @@ export default function ChildDashboard({ name }: Props) {
                       className={`flex items-center gap-2 px-5 py-2.5 rounded-full font-medium whitespace-nowrap transition-all duration-300 ${
                         isActive 
                           ? `${tab.activeClass} scale-105` 
-                          : `${tab.colorClass} opacity-90 hover:opacity-100 hover:scale-[1.02]`
+                          : `${tab.colorClass} hover:scale-[1.02]`
                       }`}
                     >
                       <span className="text-lg" aria-hidden="true">{tab.emoji}</span>
