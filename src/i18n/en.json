@@ -335,6 +335,8 @@
     "btnRejectTooltip": "Reject = no points awarded",
     "btnNotDone": "Not done = penalty",
     "btnNotDoneTooltip": "Mark as not done and apply the penalty",
+    "notDoneAlreadyPenalized": "Penalty already applied for this task",
+    "notDoneNotPending": "This task is no longer pending. The list has been refreshed.",
     "btnReset": "Reset",
     "btnResetTooltip": "Reset task to pending status",
     "btnViewPhoto": "View",
