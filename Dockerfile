@@ -33,11 +33,15 @@ COPY . .
 RUN --mount=type=secret,id=sentry_auth_token \
     SENTRY_AUTH_TOKEN=$(cat /run/secrets/sentry_auth_token 2>/dev/null || echo "") \
     npm run build
+# En-têtes de sécurité (CSP comprise) calculés depuis les mêmes valeurs publiques que le bundle (issue #81).
+# Une valeur invalide fait échouer la construction : la production garde alors l'image précédente.
+RUN sh nginx/generer-en-tetes-securite.sh > /app/en-tetes-securite.conf
 
 # ---------- Runtime stage ----------
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/en-tetes-securite.conf /etc/nginx/snippets/en-tetes-securite.conf
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=5 \
   CMD wget -qO- http://127.0.0.1:8080/ || exit 1

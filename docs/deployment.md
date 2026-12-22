@@ -162,3 +162,55 @@ construction ; elles sont publiques par nature (ne jamais y mettre un secret ser
 Google OAuth) sont dans le coffre **OpenBao** de server2 ; Coolify ne garde que des références vers le coffre. Ne
 jamais faire tourner (« rotation ») les clés JWT sans plan : toutes les sessions et la clé intégrée au frontend
 seraient invalidées.
+
+---
+
+## 8. En-têtes de sécurité HTTP
+
+**Où ils sont posés.** Le TLS est terminé en amont par le proxy de Coolify (server2) ; le conteneur nginx écoute en
+HTTP sur le port 8080 et c'est lui qui émet les en-têtes de sécurité, relayés tels quels par le proxy. Dans nginx, un
+`add_header` placé dans une `location` annule l'héritage de ceux du niveau `server` (issue #81) : les en-têtes sont donc
+regroupés dans `/etc/nginx/snippets/en-tetes-securite.conf`, inclus dans **chaque** `location` de `nginx.conf`, tous avec
+`always` (ils accompagnent aussi les 404). Toute nouvelle `location` doit inclure ce fichier ; le test
+`tests/test_nginx_en_tetes.py` échoue sinon.
+
+| En-tête | Valeur |
+|---|---|
+| `X-Frame-Options` | `SAMEORIGIN` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(self), microphone=(), geolocation=()` |
+| `Strict-Transport-Security` | `max-age=31536000` |
+| `Content-Security-Policy` | calculée à la construction de l'image (ci-dessous) |
+
+**HSTS.** `max-age=31536000` (un an), **sans** `includeSubDomains` (les autres sous-domaines ne relèvent pas de
+l'application) et **sans** `preload` (quasi irréversible). Un navigateur ignore HSTS sur un accès HTTP direct au
+conteneur ; il ne s'applique qu'à travers le proxy HTTPS. Retour arrière : passer la valeur à `max-age=0` dans
+`nginx/generer-en-tetes-securite.sh` et déployer, les navigateurs oublient alors la règle à la visite suivante.
+
+**CSP.** Le fichier est écrit par `nginx/generer-en-tetes-securite.sh` dans l'étage `builder` du `Dockerfile`, à partir
+des mêmes valeurs publiques que le bundle : `VITE_SUPABASE_URL` (origine autorisée en `img-src` et `connect-src`, plus
+son équivalent `wss://` pour Realtime) et `VITE_SENTRY_DSN` (origine de l'ingestion Sentry en `connect-src`, la clé du
+DSN n'est jamais recopiée ; DSN vide = aucune origine Sentry). `VITE_SUPABASE_URL` doit être en `https://` ; sinon,
+comme pour toute valeur invalide, la construction de l'image échoue et la production garde l'image précédente.
+L'inventaire de chaque directive (polices Google, Stripe en simple lien de navigation, etc.) est commenté en tête du
+script.
+
+**Script en ligne d'`index.html`.** Le script qui pose le skin avant le premier rendu est autorisé par son empreinte
+`sha256` (constante `EMPREINTE_SCRIPT_EN_LIGNE` du générateur). S'il change, recalculer l'empreinte après
+`npm run build` et la reporter dans le script :
+
+```bash
+python3 -c "import re,hashlib,base64;s=open('dist/index.html',encoding='utf-8').read();m=re.findall(r'<script>(.*?)</script>',s,re.S);print(len(m),'sha256-'+base64.b64encode(hashlib.sha256(m[0].encode()).digest()).decode())"
+```
+
+Le test `test_empreinte_script_en_ligne` échoue tant que l'empreinte n'est pas à jour.
+
+**Cache.** Un seul `Cache-Control` par réponse : fichiers hachés de Vite en `public, max-age=2592000, immutable`
+(seulement sur les réponses 200, une 404 n'est jamais mise en cache comme immuable) ; `index.html`, routes de l'SPA,
+`version.json`, `robots.txt` et le service worker `sw-push.js` en `no-store, no-cache, must-revalidate`.
+
+**Diagnostic d'un blocage CSP.** Dans la console du navigateur, un message « Refused to … because it violates the
+following Content Security Policy directive » indique la directive en cause. Vérifier les en-têtes servis avec
+`curl -sI https://stop-repeat.tutotech.org/dashboard`. En cas de blocage en production, revenir immédiatement à la
+version précédente par la procédure de la section 3, puis corriger le générateur.
