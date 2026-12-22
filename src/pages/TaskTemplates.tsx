@@ -132,8 +132,8 @@ export default function TaskTemplatesPage() {
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/dashboard")}>
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={() => navigate("/dashboard")}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <div>
               <h2 className="text-2xl font-bold text-foreground" style={{ fontFamily: "var(--font-display)" }}>
@@ -145,8 +145,8 @@ export default function TaskTemplatesPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleSortByTime} disabled={templates.length < 2 || reorderTemplates.isPending} className="gap-1">
-              <ArrowUpDown className="h-4 w-4" />
+            <Button variant="outline" size="sm" onClick={handleSortByTime} disabled={templates.length < 2 || reorderTemplates.isPending} className="gap-1" aria-label={t("taskTemplates.sortByTime")}>
+              <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{t("taskTemplates.sortByTime")}</span>
             </Button>
             <Button onClick={() => setCreateOpen(true)} className="gap-1">
@@ -184,11 +184,11 @@ export default function TaskTemplatesPage() {
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="flex items-start gap-3 w-full sm:w-auto flex-1">
                       <div className="flex flex-col items-center gap-0 flex-shrink-0">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={index === 0 || reorderTemplates.isPending} onClick={() => handleMove(index, 'up')}>
-                        <ArrowUp className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 sm:h-6 sm:w-6" aria-label={t("common.moveUp", { title: template.title })} disabled={index === 0 || reorderTemplates.isPending} onClick={() => handleMove(index, 'up')}>
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={index === templates.length - 1 || reorderTemplates.isPending} onClick={() => handleMove(index, 'down')}>
-                        <ArrowDown className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 sm:h-6 sm:w-6" aria-label={t("common.moveDown", { title: template.title })} disabled={index === templates.length - 1 || reorderTemplates.isPending} onClick={() => handleMove(index, 'down')}>
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -212,10 +212,10 @@ export default function TaskTemplatesPage() {
                     </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1 flex-shrink-0 w-full sm:w-auto sm:justify-end mt-2 sm:mt-0">
-                      <Switch checked={template.is_active} onCheckedChange={() => handleToggle(template)} />
-                      <Button variant="ghost" size="icon" onClick={() => { setCloneTemplate(template); setCreateOpen(true); }} title={t("common.duplicate")}><Copy className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" onClick={() => setEditTemplate(template)}><Pencil className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(template)}><Trash2 className="h-4 w-4" /></Button>
+                      <Switch checked={template.is_active} onCheckedChange={() => handleToggle(template)} aria-label={t("taskTemplates.activeSwitch", { title: template.title })} />
+                      <Button variant="ghost" size="icon" aria-label={t("taskTemplates.duplicateAria", { title: template.title })} onClick={() => { setCloneTemplate(template); setCreateOpen(true); }} title={t("common.duplicate")}><Copy className="h-4 w-4" aria-hidden="true" /></Button>
+                      <Button variant="ghost" size="icon" aria-label={t("taskTemplates.editAria", { title: template.title })} onClick={() => setEditTemplate(template)}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={t("taskTemplates.deleteAria", { title: template.title })} onClick={() => setDeleteTarget(template)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                     </div>
                   </div>
                 </CardContent>

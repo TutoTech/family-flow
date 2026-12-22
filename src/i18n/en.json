@@ -27,7 +27,11 @@
     "loading": "Loading...",
     "back": "Back",
     "search": "Search…",
-    "next": "Next"
+    "next": "Next",
+    "duplicate": "Duplicate",
+    "moveUp": "Move “{{title}}” up",
+    "moveDown": "Move “{{title}}” down",
+    "actionsFor": "Actions for “{{title}}”"
   },
   "nav": {
     "features": "Features",
@@ -37,7 +41,11 @@
     "faq": "FAQ",
     "login": "Log in",
     "signup": "Sign up",
-    "dashboard": "My Dashboard"
+    "dashboard": "My Dashboard",
+    "home": "Home",
+    "settings": "Settings",
+    "signOut": "Sign out",
+    "menu": "Menu"
   },
   "pricing": {
     "title": "Simple pricing, no subscription",
@@ -293,7 +301,8 @@
       "storageCleanupFailed": "The account photo could not be removed and the account was kept. Please try again in a moment.",
       "deleteFailed": "The account could not be deleted. Please try again in a moment.",
       "generic": "Something went wrong. Check your connection and try again."
-    }
+    },
+    "resetChildPasswordAria": "Reset password for {{name}}"
   },
   "taskList": {
     "todayTasks": "Today's tasks",
@@ -423,7 +432,11 @@
     "custom": "Custom",
     "pageTitle": "Task management",
     "sortByTime": "Sort by deadline",
-    "vacationSuspended": "Vacation"
+    "vacationSuspended": "Vacation",
+    "duplicateAria": "Duplicate “{{title}}”",
+    "editAria": "Edit “{{title}}”",
+    "deleteAria": "Delete “{{title}}”",
+    "activeSwitch": "Task “{{title}}” active"
   },
   "rewards": {
     "title": "Rewards",
@@ -499,7 +512,8 @@
     "penalties": "Penalties",
     "rules": "Rules",
     "penaltiesContext": "Recent penalties",
-    "noRecentPenalties": "No recent penalties"
+    "noRecentPenalties": "No recent penalties",
+    "addRule": "Add a rule"
   },
   "activity": {
     "title": "Activity history",
@@ -540,7 +554,8 @@
     "toggle": "Change theme",
     "light": "Light",
     "dark": "Dark",
-    "system": "System"
+    "system": "System",
+    "label": "Theme"
   },
   "settings": {
     "pageTitle": "Household settings",
@@ -738,7 +753,9 @@
       "rejected": "Rejected",
       "late": "Late",
       "done": "Done"
-    }
+    },
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "accountSwitcher": {
     "title": "Switch Profile",

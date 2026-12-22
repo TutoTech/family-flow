@@ -156,7 +156,7 @@ export default function FamilyCard() {
               {family?.invite_code}
             </code>
             <Button variant="ghost" size="icon" onClick={copyCode} className="h-8 w-8" aria-label={t("family.copyInviteCode")}>
-              {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-success" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
             </Button>
           </div>
         </CardHeader>
@@ -190,9 +190,10 @@ export default function FamilyCard() {
                       size="icon"
                       className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary"
                       title={t("family.resetChildPassword")}
+                      aria-label={t("family.resetChildPasswordAria", { name: member.name })}
                       onClick={() => setResetTarget({ id: member.user_id, name: member.name })}
                     >
-                      <KeyRound className="h-4 w-4" />
+                      <KeyRound className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
                   {/* Suppression définitive : parent uniquement, jamais depuis la vue d'un enfant impersoné */}

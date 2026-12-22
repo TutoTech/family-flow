@@ -280,11 +280,11 @@ export default function ParentTaskList() {
                 return (
                   <div key={task.id} className={`flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border ${bgColorClass}`}>
                     <div className="flex flex-col items-center gap-0 flex-shrink-0">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={isReadOnly || index === 0 || reorderDailyTasks.isPending} onClick={() => handleMove(index, 'up')}>
-                        <ArrowUp className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 sm:h-6 sm:w-6" aria-label={t("common.moveUp", { title: tmpl?.title ?? "" })} disabled={isReadOnly || index === 0 || reorderDailyTasks.isPending} onClick={() => handleMove(index, 'up')}>
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={isReadOnly || index === filteredTasks.length - 1 || reorderDailyTasks.isPending} onClick={() => handleMove(index, 'down')}>
-                        <ArrowDown className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 sm:h-6 sm:w-6" aria-label={t("common.moveDown", { title: tmpl?.title ?? "" })} disabled={isReadOnly || index === filteredTasks.length - 1 || reorderDailyTasks.isPending} onClick={() => handleMove(index, 'down')}>
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
                     

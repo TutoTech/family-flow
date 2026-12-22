@@ -231,7 +231,7 @@ export default function ChildTaskList() {
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t("childTasks.myColor")}>
-                          <Palette className="h-4 w-4" />
+                          <Palette className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-3" align="end">
@@ -265,8 +265,9 @@ export default function ChildTaskList() {
                             className="gap-1 flex-shrink-0"
                             onClick={() => handleSkip(task.id)}
                             disabled={skipTask.isPending}
+                            aria-label={t("childTasks.notToDo")}
                           >
-                            <Ban className="h-4 w-4" />
+                            <Ban className="h-4 w-4" aria-hidden="true" />
                             <span className="hidden sm:inline">{t("childTasks.notToDo")}</span>
                           </Button>
                         )}

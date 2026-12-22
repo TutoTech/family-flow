@@ -27,7 +27,11 @@
     "loading": "Chargement...",
     "back": "Retour",
     "search": "Recherche…",
-    "next": "Suivant"
+    "next": "Suivant",
+    "duplicate": "Dupliquer",
+    "moveUp": "Monter « {{title}} »",
+    "moveDown": "Descendre « {{title}} »",
+    "actionsFor": "Actions pour « {{title}} »"
   },
   "nav": {
     "features": "Fonctionnalités",
@@ -37,7 +41,11 @@
     "faq": "FAQ",
     "login": "Se connecter",
     "signup": "S'inscrire",
-    "dashboard": "Mon tableau de bord"
+    "dashboard": "Mon tableau de bord",
+    "home": "Accueil",
+    "settings": "Paramètres",
+    "signOut": "Déconnexion",
+    "menu": "Menu"
   },
   "pricing": {
     "title": "Un tarif simple, sans abonnement",
@@ -293,7 +301,8 @@
       "storageCleanupFailed": "La photo du compte n'a pas pu être supprimée et le compte est conservé. Réessayez dans un instant.",
       "deleteFailed": "Le compte n'a pas pu être supprimé. Réessayez dans un instant.",
       "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez."
-    }
+    },
+    "resetChildPasswordAria": "Réinitialiser le mot de passe de {{name}}"
   },
   "taskList": {
     "todayTasks": "Tâches du jour",
@@ -423,7 +432,11 @@
     "custom": "Personnalisé",
     "pageTitle": "Gestion des tâches",
     "sortByTime": "Trier par heure limite",
-    "vacationSuspended": "Vacances"
+    "vacationSuspended": "Vacances",
+    "duplicateAria": "Dupliquer « {{title}} »",
+    "editAria": "Modifier « {{title}} »",
+    "deleteAria": "Supprimer « {{title}} »",
+    "activeSwitch": "Tâche « {{title}} » active"
   },
   "rewards": {
     "title": "Récompenses",
@@ -499,7 +512,8 @@
     "penalties": "Pénalités",
     "rules": "Règles",
     "penaltiesContext": "Pénalités récentes",
-    "noRecentPenalties": "Aucune pénalité récente"
+    "noRecentPenalties": "Aucune pénalité récente",
+    "addRule": "Ajouter une règle"
   },
   "activity": {
     "title": "Historique des activités",
@@ -540,7 +554,8 @@
     "toggle": "Changer le thème",
     "light": "Clair",
     "dark": "Sombre",
-    "system": "Système"
+    "system": "Système",
+    "label": "Thème"
   },
   "settings": {
     "pageTitle": "Paramètres du foyer",
@@ -738,7 +753,9 @@
       "rejected": "Refusée",
       "late": "En retard",
       "done": "Terminée"
-    }
+    },
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
   },
   "accountSwitcher": {
     "title": "Changer de profil",

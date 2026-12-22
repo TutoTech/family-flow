@@ -97,8 +97,8 @@ export default function ParentRewardList() {
             <Button size="sm" variant="outline" onClick={() => setBonusOpen(true)} className="gap-1 hidden sm:flex" disabled={isImpersonating}>
               <Award className="h-4 w-4" />{t("adjustments.addBonusButton")}
             </Button>
-            <Button size="icon" variant="outline" onClick={() => setBonusOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("adjustments.addBonusButton")}>
-              <Award className="h-4 w-4" />
+            <Button size="icon" variant="outline" onClick={() => setBonusOpen(true)} className="flex sm:hidden" disabled={isImpersonating} title={t("adjustments.addBonusButton")} aria-label={t("adjustments.addBonusButton")}>
+              <Award className="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button size="sm" onClick={() => setCreateOpen(true)} className="gap-1" disabled={isImpersonating}>
               <Plus className="h-4 w-4" />{t("common.add")}
@@ -140,7 +140,7 @@ export default function ParentRewardList() {
                       disabled={isImpersonating}
                       aria-label={t("rewards.approveRequest", { title: r.reward?.title ?? "" })}
                     >
-                      <CheckCircle2 className="h-5 w-5" />
+                      <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -150,7 +150,7 @@ export default function ParentRewardList() {
                       disabled={isImpersonating}
                       aria-label={t("rewards.rejectRequest", { title: r.reward?.title ?? "" })}
                     >
-                      <XCircle className="h-5 w-5" />
+                      <XCircle className="h-5 w-5" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -195,8 +195,8 @@ export default function ParentRewardList() {
                   {!isImpersonating && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                          <MoreVertical className="h-4 w-4" />
+                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" aria-label={t("common.actionsFor", { title: reward.title })}>
+                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
