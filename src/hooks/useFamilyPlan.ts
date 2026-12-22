@@ -8,6 +8,8 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { lancerPaiementFamille } from "@/lib/paiementStripe";
+import { lireCodeErreurFonction } from "@/lib/edgeFunctionError";
+import { classerVerificationPaiement, type ResultatVerification } from "@/lib/verificationPaiement";
 
 export type FamilyPlan = "free" | "family";
 
@@ -47,17 +49,23 @@ export function useFamilyPlan() {
   /** Limites actuelles selon le plan */
   const limits = plan === "family" ? FAMILY_LIMITS : FREE_LIMITS;
 
-  /** Vérifie le paiement via Stripe et met à jour le plan si nécessaire */
-  const verifyPayment = useCallback(async () => {
-    if (!user) return;
+  /** Vérifie le paiement via Stripe, met à jour le plan s'il est confirmé et renvoie le résultat classé. */
+  const verifyPayment = useCallback(async (): Promise<ResultatVerification> => {
+    if (!user) return { statut: "erreur" };
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("verify-payment");
-      if (!error && data?.plan) {
-        setPlan(data.plan as FamilyPlan);
+      const codeErreur = error ? await lireCodeErreurFonction(error) : undefined;
+      const resultat = classerVerificationPaiement(data, !!error, codeErreur);
+      if (resultat.statut === "active") {
+        setPlan("family");
         // Re-récupère depuis la BDD pour confirmer la mise à jour
         await fetchPlan();
       }
+      return resultat;
+    } catch {
+      // Panne réseau ou exception du client : la page retentera la vérification.
+      return { statut: "erreur" };
     } finally {
       setLoading(false);
     }
