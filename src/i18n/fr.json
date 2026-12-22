@@ -31,7 +31,10 @@
     "duplicate": "Dupliquer",
     "moveUp": "Monter « {{title}} »",
     "moveDown": "Descendre « {{title}} »",
-    "actionsFor": "Actions pour « {{title}} »"
+    "actionsFor": "Actions pour « {{title}} »",
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "serverUpdating": "Une mise à jour du serveur est en cours. Réessayez dans quelques minutes."
   },
   "nav": {
     "features": "Fonctionnalités",
@@ -654,7 +657,8 @@
       "parentOnly": "Seul un compte parent peut supprimer son compte.",
       "lastParentWithChildren": "Vous êtes le dernier parent du foyer et des enfants y ont encore un compte : votre compte ne peut pas être supprimé seul. Supprimez plutôt le foyer entier.",
       "deleteFailed": "Votre compte n'a pas pu être supprimé et rien n'a été modifié. Réessayez dans un instant.",
-      "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez."
+      "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez.",
+      "pinProofRequired": "Confirmez d'abord votre code PIN parental, puis relancez la suppression."
     },
     "deleteFamily": "Supprimer le foyer",
     "deleteFamilyResume": "Reprendre la suppression du foyer",
@@ -774,7 +778,21 @@
     "pinInputLabel": "Code PIN à 4 chiffres",
     "pinConfirmInputLabel": "Confirmation du code PIN",
     "pinMismatch": "Les codes PIN ne correspondent pas.",
-    "pinSet": "Code PIN défini avec succès !"
+    "pinSet": "Code PIN défini avec succès !",
+    "oldPinInputLabel": "Code PIN actuel",
+    "enterOldPin": "Entrez d'abord votre code PIN actuel.",
+    "wrongOldPin": "Le code PIN actuel est incorrect. Saisissez-le de nouveau.",
+    "attemptsRemaining_one": "Encore {{count}} essai avant le blocage temporaire.",
+    "attemptsRemaining_other": "Encore {{count}} essais avant le blocage temporaire.",
+    "pinLockedShort": "Trop d'essais : le code PIN est bloqué pendant 15 minutes.",
+    "pinLocked": "Nouvel essai possible à {{time}}.",
+    "pinProofRequired": "Pour confirmer cette action parent, saisissez votre code PIN.",
+    "pinSetupRequired": "Définissez d'abord un code PIN parental dans les paramètres.",
+    "childModeError": "Le mode enfant n'a pas pu être confirmé par le serveur. Vérifiez votre connexion et réessayez.",
+    "childModePending": "Confirmation du mode enfant…",
+    "unlockTitle": "Confirmer avec le code PIN",
+    "unlocked": "Code PIN confirmé. Vous pouvez relancer l'action.",
+    "pinProofExpired": "Votre code PIN doit être saisi de nouveau pour cette action."
   },
   "savingsGoals": {
     "title": "Mes objectifs d'épargne",

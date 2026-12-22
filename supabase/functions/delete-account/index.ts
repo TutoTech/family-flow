@@ -16,7 +16,10 @@ Deno.serve((req) =>
 
     // Adaptateur explicite vers l'interface minimale du handler : il n'expose que ce qu'il utilise.
     return {
-      userClient: { auth: { getUser: () => userClient.auth.getUser() } },
+      userClient: {
+        auth: { getUser: () => userClient.auth.getUser() },
+        rpc: (fn: "has_recent_parent_pin") => userClient.rpc(fn),
+      },
       adminClient: {
         from: (table: string) => ({
           select: (columns: string) => ({

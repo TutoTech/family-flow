@@ -13,6 +13,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -116,7 +124,7 @@ select is(pg_temp.stats('00000000-0000-4000-8000-0000000000c1'), '(97,9.70,1)', 
 -- CA-06 : un parent n'écrit plus child_stats directement.
 select pg_temp.reinit();
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.child_stats set current_points = 999
     where child_id = '00000000-0000-4000-8000-0000000000c1'$$), 0, 'CA-06 : 0 ligne');
 reset role;
@@ -127,7 +135,7 @@ select is((select count(*)::int from pg_policies where schemaname = 'public' and
 -- CA-07 : l'ancien client (N-1) insère la pénalité, lit child_stats puis réécrit les soldes : une seule déduction.
 select pg_temp.reinit();
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$insert into public.penalties_log (family_id, child_id, logged_by_parent_id, points_amount, wallet_amount, custom_title)
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1',
     10, 1.00, 'Ancien client')$$, 'CA-07 : insertion de la pénalité par l''ancien client');
@@ -142,7 +150,7 @@ select is(pg_temp.stats('00000000-0000-4000-8000-0000000000c1'), '(90,9.00,1)', 
 -- CA-08 : « Pas fait » par PA, statut et pénalité en un seul appel.
 select pg_temp.reinit();
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000001'), true, 'CA-08 : la RPC renvoie true');
 reset role;
 select is(pg_temp.statut('01'), 'not_done', 'CA-08 : instance passée à not_done');
@@ -156,12 +164,12 @@ select is(pg_temp.stats('00000000-0000-4000-8000-0000000000c1'), '(93,8.60,1)', 
 
 -- CA-20 : l'enfant voit sa pénalité et son solde déduit ; l'enfant de l'autre foyer ne voit rien de A.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select is((select count(*)::int from public.penalties_log where task_instance_id = 'a6000000-0000-4000-8000-000000000001'),
   1, 'CA-20 : CA voit la pénalité de I1');
 select is((select row(current_points, wallet_balance)::text from public.child_stats
     where child_id = '00000000-0000-4000-8000-0000000000c1'), '(93,8.60)', 'CA-20 : CA voit son solde déduit');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated","session_id":"s-test"}', true);
 select is((select count(*)::int from public.penalties_log where family_id = 'a0000000-0000-4000-8000-00000000000a')
     + (select count(*)::int from public.child_stats where child_id = '00000000-0000-4000-8000-0000000000c1'),
   0, 'CA-20 : CB ne voit aucune ligne du foyer A');
@@ -169,7 +177,7 @@ reset role;
 
 -- CA-09 : sans pénalité de retard, repli sur points_reward.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000002'), true, 'CA-09 : la RPC renvoie true');
 -- CA-10 : le repli vaut au moins 1 point.
 select is(public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000003'), true, 'CA-10 : la RPC renvoie true');
@@ -182,7 +190,7 @@ select is((select row(points_amount, wallet_amount = 0.20)::text from public.pen
 -- CA-11 : rejeu sur I1, aucune seconde pénalité ni déduction.
 insert into mesure values ('ca11', pg_temp.stats('00000000-0000-4000-8000-0000000000c1'));
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000001'), false, 'CA-11 : le second appel renvoie false');
 reset role;
 select is(pg_temp.nb_penalites('01'), 1, 'CA-11 : toujours une seule pénalité pour I1');
@@ -191,13 +199,13 @@ select is(pg_temp.stats('00000000-0000-4000-8000-0000000000c1'), (select valeur 
 
 -- CA-12 : remise « à faire » (comme resetTask) puis nouveau « Pas fait » : pas de seconde pénalité.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set status = 'pending', completed_at = null, validated_at = null,
     validated_by_user_id = null where id = 'a6000000-0000-4000-8000-000000000001'$$), 1, 'CA-12 : I1 remise à faire par PA');
 reset role;
 insert into mesure values ('ca12', pg_temp.stats('00000000-0000-4000-8000-0000000000c1'));
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select is(public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000001'), false, 'CA-12 : la RPC renvoie false');
 reset role;
 select is(pg_temp.statut('01'), 'not_done', 'CA-12 : I1 de nouveau not_done');
@@ -208,7 +216,7 @@ select is(pg_temp.stats('00000000-0000-4000-8000-0000000000c1'), (select valeur 
 -- CA-13 : un enfant ne marque pas « Pas fait », même sa propre tâche.
 insert into mesure values ('ca13', pg_temp.stats('00000000-0000-4000-8000-0000000000c1'));
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000004')$$, '42501', 'forbidden',
   'CA-13 : RPC refusée à l''enfant');
 reset role;
@@ -217,7 +225,7 @@ select is(row(pg_temp.statut('04'), pg_temp.nb_penalites('04'), pg_temp.stats('0
 
 -- CA-14 : un parent d'un autre foyer est refusé, avec la même erreur qu'une instance inexistante.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000004')$$, '42501', 'forbidden',
   'CA-14 : RPC refusée au parent du foyer B');
 reset role;
@@ -226,7 +234,7 @@ select is(row(pg_temp.statut('04'), pg_temp.nb_penalites('04'), pg_temp.stats('0
 
 -- CA-15 : instance inexistante, sans oracle.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-0000000000ff')$$, '42501', 'forbidden',
   'CA-15 : instance inexistante refusée');
 reset role;
@@ -244,7 +252,7 @@ reset role;
 -- CA-17 : une tâche qui n'est plus « à faire » est refusée.
 insert into mesure values ('ca17', pg_temp.stats('00000000-0000-4000-8000-0000000000c1'));
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000005')$$, '55000', 'task_not_pending',
   'CA-17 : tâche validée refusée');
 reset role;
@@ -253,7 +261,7 @@ select is(row(pg_temp.statut('05'), pg_temp.nb_penalites('05'), pg_temp.stats('0
 
 -- CA-18 : une tâche sans enfant assigné est refusée.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000006')$$, '55000', 'task_unassigned',
   'CA-18 : tâche sans enfant refusée');
 reset role;
@@ -262,7 +270,7 @@ select is(row(pg_temp.statut('06'), pg_temp.nb_penalites('06'))::text, '(pending
 -- CA-19 : si le déclencheur refuse la pénalité, le changement de statut est annulé avec elle.
 insert into mesure values ('ca19', pg_temp.stats('00000000-0000-4000-8000-0000000000d1'));
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.marquer_tache_non_faite('a6000000-0000-4000-8000-000000000007')$$, '42501',
   'cross_family_penalty_forbidden', 'CA-19 : pénalité hors foyer refusée');
 reset role;

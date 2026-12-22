@@ -15,6 +15,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id =
@@ -57,7 +65,7 @@ select has_trigger('public', 'reward_redemptions', 'on_redemption_approved',
 -- CA-01 à CA-03 : solde de 10 points, récompense à 500 points.
 update public.child_stats set current_points = 10 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000001'$$,
   'P0001', 'insufficient_points', 'CA-01 : approbation refusée quand le solde (10) ne couvre pas le coût (500)');
@@ -70,7 +78,7 @@ select ok((select approved_by_parent_id is null from public.reward_redemptions w
 -- CA-04 : solde de 40 points, récompense à 30 points.
 update public.child_stats set current_points = 40 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000004'$$, 'CA-04 : approbation acceptée quand le solde suffit');
 reset role;
@@ -80,7 +88,7 @@ select is(pg_temp.statut('c1000000-0000-4000-8000-000000000004'), 'approved', 'C
 -- CA-05 : solde exactement égal au coût.
 update public.child_stats set current_points = 30 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000005'$$, 'CA-05 : approbation acceptée quand le solde égale le coût');
 reset role;
@@ -90,7 +98,7 @@ select is(pg_temp.statut('c1000000-0000-4000-8000-000000000005'), 'approved', 'C
 -- CA-06 : 50 points, deux demandes à 30 points ; la seconde dépasserait le solde.
 update public.child_stats set current_points = 50 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000061'$$, 'CA-06 : précondition, la première demande est approuvée (solde 20)');
 select throws_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
@@ -103,7 +111,7 @@ select is(pg_temp.statut('c1000000-0000-4000-8000-000000000062'), 'requested', '
 -- CA-07 : enfant sans ligne child_stats.
 delete from public.child_stats where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000007'$$,
   'P0001', 'insufficient_points', 'CA-07 : approbation payante refusée sans ligne child_stats');
@@ -113,7 +121,7 @@ select is(pg_temp.statut('c1000000-0000-4000-8000-000000000007'), 'requested', '
 -- CA-08 : solde négatif hérité, récompense gratuite ; puis récompense à coût négatif (aucun crédit).
 insert into public.child_stats (child_id, current_points) values ('00000000-0000-4000-8000-0000000000c1', -5);
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000008'$$, 'CA-08 : récompense à 0 point approuvée malgré un solde de -5');
 reset role;
@@ -121,7 +129,7 @@ select is(pg_temp.statut('c1000000-0000-4000-8000-000000000008'), 'approved', 'C
 select is(pg_temp.solde(), -5, 'CA-08 : le solde hérité de -5 est inchangé');
 update public.child_stats set current_points = 10 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000081'$$, 'CA-08 (coût négatif) : approbation acceptée');
 reset role;
@@ -129,7 +137,7 @@ select is(pg_temp.solde(), 10, 'CA-08 (coût négatif) : aucun crédit, le solde
 
 -- CA-09 : le refus d'une demande reste possible quel que soit le solde.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'rejected', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c1000000-0000-4000-8000-000000000009'$$, 'CA-09 : refus accepté avec un solde de 10 pour 500 points');
 reset role;
@@ -139,7 +147,7 @@ select is(pg_temp.solde(), 10, 'CA-09 : le solde reste à 10');
 -- CA-10 : l'enfant ne peut pas approuver sa propre demande, même avec un solde suffisant.
 update public.child_stats set current_points = 600 where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 with u as (
   update public.reward_redemptions set status = 'approved' where id = 'c1000000-0000-4000-8000-000000000010' returning 1
 )
@@ -150,7 +158,7 @@ select is(pg_temp.solde(), 600, 'CA-10 : le solde reste à 600');
 
 -- CA-11 : un parent d'un autre foyer ne peut pas approuver.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 with u as (
   update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000b1'
   where id = 'c1000000-0000-4000-8000-000000000011' returning 1

@@ -1,7 +1,7 @@
 /**
  * Hook pour récupérer les membres d'une famille.
- * Croise les tables `profiles` et `user_roles` pour déterminer
- * le rôle (parent/enfant) et la présence d'un code PIN.
+ * Croise les tables `profiles` et `user_roles` pour déterminer le rôle (parent/enfant) ; la présence d'un code PIN
+ * vient de la RPC get_family_pins (le hash du PIN n'est pas lisible depuis le navigateur).
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ export function useFamilyMembers() {
       // Récupère les profils actifs de la famille
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select("user_id, name, avatar_url, pin_code_hash")
+        .select("user_id, name, avatar_url")
         .eq("family_id", currentProfile.family_id)
         .eq("is_active", true);
 
@@ -43,6 +43,11 @@ export function useFamilyMembers() {
 
       if (rolesError) throw rolesError;
 
+      // Présence d'un PIN par parent du foyer (booléen seulement)
+      const { data: pins, error: pinsError } = await supabase.rpc("get_family_pins");
+      if (pinsError) throw pinsError;
+      const pinSet = new Set((pins ?? []).filter((p) => p.has_pin).map((p) => p.user_id));
+
       // Construit une map userId → rôle pour un accès rapide
       const roleMap = new Map(roles?.map((r) => [r.user_id, r.role as "parent" | "child"]) ?? []);
 
@@ -51,7 +56,7 @@ export function useFamilyMembers() {
         name: p.name,
         avatar_url: p.avatar_url,
         role: roleMap.get(p.user_id) ?? "child",
-        has_pin: !!p.pin_code_hash,
+        has_pin: pinSet.has(p.user_id),
       })) as FamilyMember[];
     },
     enabled: !!currentProfile?.family_id && !!user,

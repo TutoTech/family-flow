@@ -50,11 +50,12 @@ export default function BadgesDisplay() {
                     className={`flex flex-col items-center gap-1 p-2 rounded-lg transition-all cursor-default ${
                       badge.earned
                         ? "bg-primary/10 hover:bg-primary/20"
-                        : "bg-muted/30 opacity-40 grayscale"
+                        : "bg-muted/30"
                     }`}
                   >
-                    <span className="text-2xl">{badge.icon}</span>
-                    <span className="text-[9px] text-center text-muted-foreground leading-tight line-clamp-2">
+                    {/* Badge non obtenu : seule l'icône est estompée, le libellé reste lisible (contraste AA). */}
+                    <span className={`text-2xl ${badge.earned ? "" : "opacity-40 grayscale"}`} aria-hidden="true">{badge.icon}</span>
+                    <span className="text-[10px] text-center text-muted-foreground leading-tight line-clamp-2">
                       {t(`badges.names.${badge.key}`)}
                     </span>
                   </div>

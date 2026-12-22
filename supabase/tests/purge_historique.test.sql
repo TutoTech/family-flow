@@ -14,6 +14,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -103,13 +111,13 @@ select is(
 
 -- CA-04 : isolation RLS par foyer et par rôle sur les deux nouvelles colonnes de family_settings.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set notifications_retention_days = 15, history_retention_days = 120
     where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
   'ca04_rls_family_settings_retention : tentative de l''enfant de A sans erreur (0 ligne modifiée)'
 );
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set notifications_retention_days = 15, history_retention_days = 120
     where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
@@ -138,7 +146,7 @@ select is(
 );
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set notifications_retention_days = 14, history_retention_days = 180
     where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
@@ -193,7 +201,7 @@ select throws_ok(
 reset role;
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok(
   $$select * from public.purge_expired_family_history()$$,
   '42501', null,
@@ -457,7 +465,7 @@ select is(
 );
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select set_config('app.skip_streak_recalc', 'on', true);
 select lives_ok(
   $$delete from public.task_templates where id = '70000000-0000-4000-8000-0000000000b1'$$,

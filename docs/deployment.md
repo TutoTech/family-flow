@@ -73,6 +73,31 @@ En cas d'incident en production, le retour arrière est quasi-instantané (< 30 
 **Pourquoi c'est instantané ?**
 L'image Docker du commit antérieur existant déjà sur GHCR, l'étape de construction est sautée (`existe=oui`). Le workflow met immédiatement à jour la branche `production` avec l'image épinglée. Coolify télécharge et démarre le conteneur immédiatement.
 
+### Migrations non rétrocompatibles : script obligatoire avant le retour arrière
+
+Un retour arrière ne remet que l'image. La base n'est jamais ramenée en arrière : la tâche planifiée du backend
+(toutes les 5 minutes) lit le commit en ligne, applique ses migrations qui manquent et recopie ses Edge Functions,
+mais elle ne retire aucune migration et ne rejoue pas une migration déjà enregistrée dans
+`supabase_migrations.schema_migrations`. En production, l'ordre réel est donc : interface, puis migration et Edge
+Functions, jusqu'à 5 minutes plus tard.
+
+Certaines migrations ne fonctionnent pas avec l'image précédente. Pour celles-ci, le dossier `supabase/retour-arriere/`
+fournit deux scripts, à exécuter à la main avec le rôle `postgres` (`psql "<URL de la base>" -v ON_ERROR_STOP=1 -f
+<script>`). Ils sont rejouables.
+
+> ⚠️ **Ne jamais remettre en ligne une image antérieure à `20261222200000_verification_pin_serveur.sql` sans avoir
+> d'abord exécuté `supabase/retour-arriere/20261222200000_avant_retour_version_precedente.sql`.** Sans ce script,
+> l'image précédente ne peut plus faire aucune action parentale (validation, récompenses, réglages).
+
+1. Exécuter `20261222200000_avant_retour_version_precedente.sql` (quelques millisecondes ; il affiche
+   `compatibilite_version_precedente = t`).
+2. Lancer le retour arrière de l'image (étapes ci-dessus).
+3. Quand une image contenant cette migration est de nouveau en ligne, exécuter
+   `20261222200000_apres_retour_version_actuelle.sql` (il affiche `compatibilite_version_precedente = f`). Sans lui,
+   la vérification du code PIN côté serveur reste désactivée.
+
+Pendant le retour arrière, les codes PIN changés dans l'une ou l'autre version restent valables dans les deux.
+
 ---
 
 ## 4. Test et Prévisualisation en Local
@@ -115,7 +140,8 @@ Service `stop-repeat-supabase` (backend) dans le même Coolify :
 - Supabase auto-hébergé en 13 conteneurs (PostgreSQL 15.8, Kong, GoTrue, PostgREST, Realtime, Storage, Edge Runtime…),
   versions d'images figées ; API publique `https://supabase.tutotech.org`, Studio réservé au réseau privé
 - Les Edge Functions de `supabase/functions/` sont copiées dans le volume `functions` du service : une modification
-  d'Edge Function **n'est pas** déployée par `image.yml`, elle se recopie à la main sur le serveur
+  d'Edge Function **n'est pas** déployée par `image.yml` ; la tâche planifiée du backend (toutes les 5 minutes) recopie
+  celles du commit en ligne et applique ses migrations (voir la section 3)
 - Tâches planifiées (`pg_cron`) : `daily-task-reset` (05:00 UTC), `task-reminders` (toutes les 15 min),
   `cleanup-evidence-photos` (toutes les heures : appelle l'Edge Function du même nom, qui supprime les photos
   expirées par l'API Storage, seulement si leur clé est rangée sous `<family_id>/<task_instance_id>/` de leur

@@ -133,8 +133,9 @@ select throws_ok($$insert into public.savings_goals (child_id, family_id, title,
   '23503', null, 'CA-10 : un nouvel objectif orphelin est refusé');
 
 -- CA-21 : limitation des tentatives de PIN. Le hash fictif est celui de la chaîne « 1234 » (SHA-256).
-update public.profiles set pin_code_hash = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'
-  where user_id = '00000000-0000-4000-8000-0000000000a1';
+-- Le PIN est stocké dans private.parent_pins (ancien format SHA-256, accepté puis converti en bcrypt).
+insert into private.parent_pins (user_id, pin_hash) values
+  ('00000000-0000-4000-8000-0000000000a1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4');
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000b1', 'x'), 'no_pin', 'CA-21 : sans PIN configuré, la fonction répond no_pin');
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', ''), 'invalid_pin', 'CA-21 : un hash vide consomme une tentative (1)');
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', 'mauvais'), 'invalid_pin', 'CA-21 : mauvais hash (2)');
@@ -142,9 +143,9 @@ select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', 'mauvais'), 'invalid_pin', 'CA-21 : mauvais hash (4)');
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', 'mauvais'), 'rate_limited', 'CA-21 : le 5e échec bloque');
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'), 'rate_limited', 'CA-21 : même avec le bon PIN, le blocage tient');
-update public.pin_verification_attempts set locked_until = now() - interval '1 second' where user_id = '00000000-0000-4000-8000-0000000000a1';
+update private.parent_pins set locked_until = now() - interval '1 second' where user_id = '00000000-0000-4000-8000-0000000000a1';
 select is(public.verify_parent_pin_attempt('00000000-0000-4000-8000-0000000000a1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'), 'ok', 'CA-21 : après expiration, le bon PIN est accepté');
-select is((select failed_count from public.pin_verification_attempts where user_id = '00000000-0000-4000-8000-0000000000a1'), 0, 'CA-21 : le compteur est remis à zéro après succès');
+select is((select failed_attempts from private.parent_pins where user_id = '00000000-0000-4000-8000-0000000000a1'), 0, 'CA-21 : le compteur est remis à zéro après succès');
 
 -- CA-21 : droits. Ni anon ni authenticated n'atteignent la table ou la fonction ; service_role oui.
 select ok(not has_table_privilege('authenticated', 'public.pin_verification_attempts', 'select')

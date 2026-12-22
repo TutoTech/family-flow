@@ -14,6 +14,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('b1', 'parent'), ('c1', 'child'), ('d3', 'parent'), ('d4', 'parent'), ('f1', 'parent')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id = '00000000-0000-4000-8000-0000000000a1';
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id = '00000000-0000-4000-8000-0000000000c1';
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = '00000000-0000-4000-8000-0000000000b1';
@@ -43,7 +51,7 @@ select is((select count(*) from pg_policy
   0::bigint, 'CA-10 : la politique INSERT permissive a disparu');
 
 -- CA-01 / CA-02 / CA-03 : parent A.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select throws_ok($$update public.families set plan = 'family' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
   '42501', 'family_plan_forbidden', 'CA-01 : modification directe du plan refusée');
 select throws_ok($$update public.families set stripe_payment_id = 'pi_test_client' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
@@ -58,7 +66,7 @@ select is(pg_temp.try_update('update public.families set plan = ''family'' where
   0, 'CA-04 : plan du foyer B hors de portée');
 
 -- CA-05 : un enfant ne modifie pas son foyer.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select is(pg_temp.try_update('update public.families set name = ''Enfant'' where id = ''a0000000-0000-4000-8000-00000000000a'''),
   0, 'CA-05 : un enfant ne peut pas renommer son foyer');
 select is(pg_temp.try_update('update public.families set plan = ''family'' where id = ''a0000000-0000-4000-8000-00000000000a'''),
@@ -72,7 +80,7 @@ select is((select stripe_payment_id from public.families where id = 'a0000000-00
   null::text, 'CA-02 : stripe_payment_id reste NULL');
 
 -- CA-06 : insertion directe en plan payant refusée.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d3"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d3","session_id":"s-test"}', true);
 select throws_ok($$insert into public.families (name, plan) values ('Foyer Direct Premium', 'family')$$,
   '42501', null, 'CA-06 : insertion directe au plan payant refusée');
 -- CA-14 : insertion directe au plan par défaut refusée aussi (politique INSERT supprimée).
@@ -95,7 +103,7 @@ select is((select row(name, plan)::text from public.families where id = 'a000000
   row('Foyer A modifié', 'free')::text, 'CA-13 : foyer A inchangé après tentative anon');
 
 -- CA-08 : création légitime via create_family_and_join reste au plan par défaut.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4","session_id":"s-test"}', true);
 select lives_ok($$select public.create_family_and_join('Foyer Légitime')$$, 'CA-08 : create_family_and_join fonctionne');
 reset role;
 select is((select row(plan, stripe_payment_id)::text from public.families where name = 'Foyer Légitime'),
@@ -112,7 +120,7 @@ select is((select row(plan, stripe_payment_id)::text from public.families where 
   row('family', 'pi_test_123')::text, 'CA-09 : plan et paiement enregistrés par le chemin serveur');
 
 -- CA-15 : un foyer déjà au plan payant (donnée de production existante) reste fonctionnel pour le parent.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","session_id":"s-test"}', true);
 select lives_ok($$update public.families set name = 'Foyer C renommé' where id = 'c0000000-0000-4000-8000-00000000000c'$$,
   'CA-15 : le parent renomme un foyer déjà au plan payant');
 select throws_ok($$update public.families set plan = 'free' where id = 'c0000000-0000-4000-8000-00000000000c'$$,

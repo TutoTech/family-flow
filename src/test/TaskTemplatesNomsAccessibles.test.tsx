@@ -40,6 +40,7 @@ function modele(id: string, title: string, display_order: number): TaskTemplate 
 mocks.templates = [modele("t1", "Ranger la chambre", 0), modele("t2", "Mettre la table", 1)];
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ role: "parent", loading: false }) }));
+vi.mock("@/hooks/useProfileSwitch", () => ({ useProfileSwitch: () => ({ isImpersonating: false, activeProfile: null }) }));
 vi.mock("@/hooks/useTaskTemplates", () => ({
   useTaskTemplates: () => ({
     templates: mocks.templates,

@@ -6,6 +6,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { assertRowsDeleted } from "@/lib/deleteGuard";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 
@@ -76,8 +77,11 @@ export function useSavingsGoals() {
   /** Supprime un objectif d'épargne */
   const deleteGoal = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("savings_goals").delete().eq("id", id);
+      const { data, error } = await supabase.from("savings_goals").delete().eq("id", id).select("id");
       if (error) throw error;
+      // En profil parent, 0 ligne supprimée signale une preuve PIN manquante ; en mode enfant, un objectif hors
+      // de l'enfant affiché.
+      await assertRowsDeleted(data, !isImpersonating);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["savings-goals"] }),
   });

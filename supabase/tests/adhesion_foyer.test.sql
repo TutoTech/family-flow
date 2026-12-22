@@ -38,8 +38,9 @@ select throws_ok($$update public.profiles set family_id = 'b0000000-0000-4000-80
   '42501', 'family_change_forbidden', 'CA-01 : mise à jour directe de family_id vers un autre foyer refusée');
 select throws_ok($$update public.profiles set family_id = null where user_id = auth.uid()$$,
   '42501', 'family_change_forbidden', 'CA-03 : passage de family_id à NULL refusé');
-select lives_ok($$update public.profiles set name = 'Nouveau', avatar_url = '🦊', pin_code_hash = 'abc' where user_id = auth.uid()$$,
-  'CA-11 : mise à jour du nom, de l''avatar et du PIN autorisée');
+-- Le hash du PIN n'est plus modifiable directement (voir pin_parental.test.sql) : seuls le nom et l'avatar sont testés.
+select lives_ok($$update public.profiles set name = 'Nouveau', avatar_url = '🦊' where user_id = auth.uid()$$,
+  'CA-11 : mise à jour du nom et de l''avatar autorisée');
 select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$,
   'P0001', 'already_in_family', 'CA-08 : un membre d''un foyer ne peut pas en rejoindre un autre');
 
@@ -55,8 +56,8 @@ select is((select family_id from public.profiles where user_id = '00000000-0000-
   'a0000000-0000-4000-8000-00000000000a'::uuid, 'CA-01/CA-03/CA-08 : PA toujours dans A');
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d3'), null::uuid,
   'CA-02/CA-07 : P3 toujours sans foyer');
-select is((select row(name, avatar_url, pin_code_hash)::text from public.profiles where user_id = '00000000-0000-4000-8000-0000000000a1'),
-  row('Nouveau', '🦊', 'abc')::text, 'CA-11 : valeurs enregistrées');
+select is((select row(name, avatar_url)::text from public.profiles where user_id = '00000000-0000-4000-8000-0000000000a1'),
+  row('Nouveau', '🦊')::text, 'CA-11 : valeurs enregistrées');
 
 -- CA-10 : un appelant anonyme ne peut pas exécuter la RPC.
 select ok(not has_function_privilege('anon', 'public.join_family_by_invite_code(text)', 'execute'), 'CA-10 : pas d''EXECUTE pour anon');

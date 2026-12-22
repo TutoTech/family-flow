@@ -157,6 +157,8 @@ export default function ChildDashboard({ name }: Props) {
                   return (
                     <button
                       key={tab.id}
+                      type="button"
+                      aria-pressed={isActive}
                       onClick={() => setActiveTab(tab.id)}
                       className={`flex items-center gap-2 px-5 py-2.5 rounded-full font-medium whitespace-nowrap transition-all duration-300 ${
                         isActive 
@@ -164,7 +166,7 @@ export default function ChildDashboard({ name }: Props) {
                           : `${tab.colorClass} opacity-90 hover:opacity-100 hover:scale-[1.02]`
                       }`}
                     >
-                      <span className="text-lg">{tab.emoji}</span>
+                      <span className="text-lg" aria-hidden="true">{tab.emoji}</span>
                       <span>{tab.label}</span>
                     </button>
                   );

@@ -6,6 +6,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { assertRowsDeleted } from "@/lib/deleteGuard";
 import { useAuth } from "@/hooks/useAuth";
 
 export interface TaskTemplate {
@@ -69,11 +70,14 @@ export function useTaskTemplates() {
   /** Supprime un modèle de tâche et ses instances associées */
   const deleteTemplate = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("task_templates")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      // Les modèles ne se gèrent qu'en profil parent : 0 ligne supprimée signale une preuve PIN manquante.
+      await assertRowsDeleted(data, true);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["task-templates"] });

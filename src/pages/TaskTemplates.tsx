@@ -8,6 +8,8 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfileSwitch } from "@/hooks/useProfileSwitch";
+import { getEffectiveRole } from "@/lib/effectiveRole";
 import { useTaskTemplates, TaskTemplate } from "@/hooks/useTaskTemplates";
 import { useFamilyChildren } from "@/hooks/useTasks";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -28,6 +30,8 @@ import { getErrorMessage } from "@/lib/utils";
 export default function TaskTemplatesPage() {
   const { t } = useTranslation();
   const { role, loading } = useAuth();
+  const { isImpersonating, activeProfile } = useProfileSwitch();
+  const effectiveRole = getEffectiveRole(role, isImpersonating, activeProfile);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { templates, isLoading, deleteTemplate, toggleActive, reorderTemplates } = useTaskTemplates();
@@ -50,12 +54,12 @@ export default function TaskTemplatesPage() {
   };
 
   useEffect(() => {
-    if (!loading && role !== "parent") {
+    if (!loading && effectiveRole !== "parent") {
       navigate("/dashboard");
     }
-  }, [loading, role, navigate]);
+  }, [loading, effectiveRole, navigate]);
 
-  if (loading || role !== "parent") return null;
+  if (loading || effectiveRole !== "parent") return null;
 
   const handleDelete = async () => {
     if (!deleteTarget) return;

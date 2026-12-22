@@ -111,17 +111,21 @@ export default function NotificationBell() {
     }
   };
 
+  // Le compteur visible fait partie du nom accessible (WCAG 2.5.3, le nom contient le texte affiché).
+  const compteur = unreadCount > 99 ? "99+" : String(unreadCount);
+  const nomCloche = unreadCount > 0 ? `${t("notifications.title")} ${compteur}` : t("notifications.title");
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={t("notifications.title")}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={nomCloche}>
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 && (
             <Badge
               className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 text-[10px] flex items-center justify-center"
               variant="destructive"
             >
-              {unreadCount > 99 ? "99+" : unreadCount}
+              {compteur}
             </Badge>
           )}
         </Button>

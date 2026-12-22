@@ -31,7 +31,10 @@
     "duplicate": "Duplicate",
     "moveUp": "Move “{{title}}” up",
     "moveDown": "Move “{{title}}” down",
-    "actionsFor": "Actions for “{{title}}”"
+    "actionsFor": "Actions for “{{title}}”",
+    "retry": "Retry",
+    "close": "Close",
+    "serverUpdating": "A server update is in progress. Please try again in a few minutes."
   },
   "nav": {
     "features": "Features",
@@ -654,7 +657,8 @@
       "parentOnly": "Only a parent account can delete its account.",
       "lastParentWithChildren": "You are the last parent of the household and children still have an account in it, so your account cannot be deleted on its own. Delete the whole household instead.",
       "deleteFailed": "Your account could not be deleted and nothing was changed. Please try again in a moment.",
-      "generic": "Something went wrong. Check your connection and try again."
+      "generic": "Something went wrong. Check your connection and try again.",
+      "pinProofRequired": "First confirm your parent PIN, then retry the deletion."
     },
     "deleteFamily": "Delete household",
     "deleteFamilyResume": "Resume household deletion",
@@ -774,7 +778,21 @@
     "pinInputLabel": "4-digit PIN code",
     "pinConfirmInputLabel": "Confirm PIN code",
     "pinMismatch": "PIN codes don't match.",
-    "pinSet": "PIN code set successfully!"
+    "pinSet": "PIN code set successfully!",
+    "oldPinInputLabel": "Current PIN code",
+    "enterOldPin": "First enter your current PIN.",
+    "wrongOldPin": "The current PIN is incorrect. Enter it again.",
+    "attemptsRemaining_one": "{{count}} attempt left before a temporary lock.",
+    "attemptsRemaining_other": "{{count}} attempts left before a temporary lock.",
+    "pinLockedShort": "Too many attempts: the PIN is locked for 15 minutes.",
+    "pinLocked": "You can try again at {{time}}.",
+    "pinProofRequired": "To confirm this parent action, enter your PIN.",
+    "pinSetupRequired": "First set a parent PIN in the settings.",
+    "childModeError": "Child mode could not be confirmed by the server. Check your connection and try again.",
+    "childModePending": "Confirming child mode…",
+    "unlockTitle": "Confirm with your PIN",
+    "unlocked": "PIN confirmed. You can retry the action.",
+    "pinProofExpired": "Your PIN must be entered again for this action."
   },
   "savingsGoals": {
     "title": "My Savings Goals",

@@ -1,4 +1,4 @@
-// Toute valeur non vide ajoutée ici doit aussi être autorisée dans public.update_child_task_color (migration 20261222120000), sinon la base la refuse.
+// Toute valeur non vide ajoutée ici doit aussi être autorisée dans public.update_child_task_color (dernière définition : migration 20261222200000), sinon la base la refuse.
 export const TASK_COLORS = [
   { id: "default", value: "", name: "Défaut" },
   { id: "red", value: "bg-red-100 dark:bg-red-900/40", name: "Rouge" },

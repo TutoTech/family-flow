@@ -26,6 +26,8 @@ interface Options {
   /** Rôles des membres de ce foyer (ceux d'un autre foyer ne doivent jamais être demandés). */
   familyRoles?: string[];
   familyRolesErreur?: boolean;
+  /** Réponse de has_recent_parent_pin : vrai par défaut ; « erreur » simule un échec de la RPC. */
+  preuvePin?: boolean | "erreur";
 }
 
 const FOYER_A = "a0000000-0000-4000-8000-00000000000a";
@@ -83,6 +85,9 @@ function creerEspion(options: Options): Espion {
         auth: {
           getUser: () => Promise.resolve({ data: { user: options.user }, error: options.user ? null : { message: "jwt" } }),
         },
+        rpc: () => Promise.resolve(options.preuvePin === "erreur"
+          ? { data: null, error: { message: "rpc" } }
+          : { data: options.preuvePin ?? true, error: null }),
       },
       adminClient,
     },
@@ -207,4 +212,23 @@ Deno.test("lecture_membres_en_echec_ne_supprime_rien", async () => {
   assertEquals(res.status, 500);
   assertEquals((await res.json()).code, "internal_error");
   assertEquals(espion.deleteUserAppels.length, 0, "une erreur de lecture n'est pas un foyer sans enfant");
+});
+
+Deno.test("refuse_sans_preuve_pin", async () => {
+  const espion = creerEspion({ user: { id: "parent-1" }, role: "parent", family: FOYER_A, familyRoles: ["parent", "parent"], preuvePin: false });
+  const res = await handleDeleteAccount(requete(true), () => espion.clients);
+  const corps = await res.json();
+  assertEquals(res.status, 403);
+  assertEquals(corps.error, "pin_proof_required");
+  assertEquals(corps.code, "pin_proof_required");
+  assertEquals(espion.deleteUserAppels.length, 0, "aucune suppression sans preuve PIN");
+  assertEquals(espion.mutations.length, 0);
+});
+
+Deno.test("refuse_si_verification_preuve_echoue", async () => {
+  const espion = creerEspion({ user: { id: "parent-1" }, role: "parent", preuvePin: "erreur" });
+  const res = await handleDeleteAccount(requete(true), () => espion.clients);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).code, "pin_proof_required");
+  assertEquals(espion.deleteUserAppels.length, 0, "une RPC en échec n'est pas une preuve");
 });

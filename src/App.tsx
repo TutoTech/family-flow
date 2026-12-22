@@ -93,7 +93,7 @@ const App = () => (
               <Route
                 path="/settings"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute requiredRole="parent">
                     <FamilySettings />
                   </ProtectedRoute>
                 }
@@ -101,7 +101,7 @@ const App = () => (
               <Route
                 path="/tasks"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute requiredRole="parent">
                     <TaskTemplates />
                   </ProtectedRoute>
                 }
