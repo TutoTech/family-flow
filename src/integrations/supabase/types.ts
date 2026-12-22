@@ -878,6 +878,7 @@ export type Database = {
           joined_family_name: string
         }[]
       }
+      regenerate_family_invite_code: { Args: never; Returns: string }
       revoke_child_mode: { Args: never; Returns: undefined }
       revoke_parent_pin_proof: { Args: never; Returns: undefined }
       set_parent_pin: {

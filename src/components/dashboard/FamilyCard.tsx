@@ -4,6 +4,7 @@
  * ou propose de créer/rejoindre une famille si l'utilisateur
  * n'en a pas encore.
  * Les parents peuvent réinitialiser le mot de passe des enfants.
+ * Un parent (hors usurpation) peut renouveler le code avec son PIN.
  */
 
 import { useEffect, useState } from "react";
@@ -17,11 +18,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Copy, Check, UserPlus, Home, KeyRound, Trash2 } from "lucide-react";
+import { Users, Copy, Check, UserPlus, Home, KeyRound, Trash2, RefreshCw } from "lucide-react";
 import CreateFamilyDialog from "./CreateFamilyDialog";
 import JoinFamilyDialog from "./JoinFamilyDialog";
 import ResetChildPasswordDialog from "./ResetChildPasswordDialog";
 import DeleteChildAccountDialog from "./DeleteChildAccountDialog";
+import NewInviteCodeDialog from "./NewInviteCodeDialog";
 
 // Données mises en cache qui dépendent d'un enfant : à recharger après sa suppression.
 const CHILD_DEPENDENT_QUERY_KEYS = [
@@ -51,6 +53,9 @@ export default function FamilyCard() {
   const [loading, setLoading] = useState(true);
   const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [newCodeOpen, setNewCodeOpen] = useState(false);
+  // Même condition que la suppression d'un enfant : jamais en mode enfant ni pendant une usurpation de profil.
+  const canRenewCode = currentUserRole === "parent" && !isImpersonating;
 
   const fetchFamily = async () => {
     if (!profile?.family_id) {
@@ -151,13 +156,19 @@ export default function FamilyCard() {
             <Users className="h-5 w-5 text-primary" />
             {family?.name}
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <code className="bg-muted px-3 py-1 rounded-md text-sm font-mono tracking-wider">
               {family?.invite_code}
             </code>
             <Button variant="ghost" size="icon" onClick={copyCode} className="h-8 w-8" aria-label={t("family.copyInviteCode")}>
               {copied ? <Check className="h-4 w-4 text-success" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
             </Button>
+            {canRenewCode && (
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => setNewCodeOpen(true)}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                {t("family.newInviteCode")}
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -215,6 +226,14 @@ export default function FamilyCard() {
           </div>
         </CardContent>
       </Card>
+
+      {canRenewCode && (
+        <NewInviteCodeDialog
+          open={newCodeOpen}
+          onOpenChange={setNewCodeOpen}
+          onRegenerated={(code) => setFamily((f) => (f ? { ...f, invite_code: code } : f))}
+        />
+      )}
 
       {deleteTarget && (
         <DeleteChildAccountDialog
