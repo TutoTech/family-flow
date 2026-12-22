@@ -18,6 +18,7 @@ import CreateRewardDialog from "./CreateRewardDialog";
 import EditRewardDialog from "./EditRewardDialog";
 import { ManualAdjustmentDialog } from "./ManualAdjustmentDialog";
 import { getErrorMessage } from "@/lib/utils";
+import { isInsufficientPointsError } from "@/lib/redemptionError";
 
 export default function ParentRewardList() {
   const { t } = useTranslation();
@@ -35,7 +36,7 @@ export default function ParentRewardList() {
   const [deleteReward, setDeleteReward] = useState<any>(null);
   const [bonusOpen, setBonusOpen] = useState(false);
 
-  const handleRedemption = async (redemptionId: string, approved: boolean) => {
+  const handleRedemption = async (redemptionId: string, approved: boolean, reward: { title: string; cost: number }) => {
     try {
       const { error } = await supabase
         .from("reward_redemptions")
@@ -51,6 +52,17 @@ export default function ParentRewardList() {
       queryClient.invalidateQueries({ queryKey: ["pending-redemptions"] });
       queryClient.invalidateQueries({ queryKey: ["child-stats"] });
     } catch (err) {
+      if (approved && isInsufficientPointsError(err)) {
+        toast({
+          title: t("rewards.insufficientBalanceTitle"),
+          description: t("rewards.insufficientBalanceDesc", { cost: reward.cost, title: reward.title }),
+          variant: "destructive",
+        });
+        // Rafraîchit le solde affiché et la liste : la demande reste en attente.
+        queryClient.invalidateQueries({ queryKey: ["pending-redemptions"] });
+        queryClient.invalidateQueries({ queryKey: ["child-stats"] });
+        return;
+      }
       toast({ title: t("common.error"), description: getErrorMessage(err), variant: "destructive" });
     }
   };
@@ -120,10 +132,24 @@ export default function ParentRewardList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-success" onClick={() => handleRedemption(r.id, true)} disabled={isImpersonating}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-success"
+                      onClick={() => handleRedemption(r.id, true, { title: r.reward?.title ?? "", cost: r.reward?.cost_points ?? 0 })}
+                      disabled={isImpersonating}
+                      aria-label={t("rewards.approveRequest", { title: r.reward?.title ?? "" })}
+                    >
                       <CheckCircle2 className="h-5 w-5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRedemption(r.id, false)} disabled={isImpersonating}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive"
+                      onClick={() => handleRedemption(r.id, false, { title: r.reward?.title ?? "", cost: r.reward?.cost_points ?? 0 })}
+                      disabled={isImpersonating}
+                      aria-label={t("rewards.rejectRequest", { title: r.reward?.title ?? "" })}
+                    >
                       <XCircle className="h-5 w-5" />
                     </Button>
                   </div>
