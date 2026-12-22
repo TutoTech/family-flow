@@ -20,6 +20,7 @@ serve((req) => {
   });
 
   return handleCreatePayment(req, {
+    priceId: Deno.env.get("STRIPE_PRICE_ID_FAMILY"),
     getUser: async (token) => {
       const { data } = await supabaseClient.auth.getUser(token);
       return data.user ? { id: data.user.id, email: data.user.email } : null;

@@ -12,6 +12,7 @@ function requete(auth: string | null = "Bearer jeton"): Request {
 function deps(surcharge: Partial<CreatePaymentDeps> = {}) {
   const sessions: Parameters<CreatePaymentDeps["createSession"]>[0][] = [];
   const d: CreatePaymentDeps = {
+    priceId: "price_test_famille",
     getUser: () => Promise.resolve(PARENT),
     isParent: () => Promise.resolve(true),
     findCustomerId: () => Promise.resolve(undefined),
@@ -57,4 +58,43 @@ Deno.test("client_stripe_existant_reutilise", async () => {
   await res.body?.cancel();
   assert.equal(sessions[0].customer, "cus_test");
   assert.equal(sessions[0].customer_email, undefined);
+});
+
+Deno.test("create_payment_prix_non_configure", async () => {
+  for (const priceId of [undefined, "", "   "]) {
+    let clientCherche = false;
+    const { d, sessions } = deps({
+      priceId,
+      findCustomerId: () => {
+        clientCherche = true;
+        return Promise.resolve(undefined);
+      },
+    });
+    const res = await handleCreatePayment(requete(), d);
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: "payment_not_configured" });
+    assert.equal(clientCherche, false);
+    assert.deepEqual(sessions, []);
+  }
+});
+
+Deno.test("create_payment_prix_configure", async () => {
+  const { d, sessions } = deps({ priceId: " price_test_conf " });
+  const res = await handleCreatePayment(requete(), d);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { url: "https://checkout.example.test/s" });
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].priceId, "price_test_conf");
+  assert.equal(sessions[0].client_reference_id, PARENT.id);
+  assert.deepEqual(sessions[0].metadata, { user_id: PARENT.id });
+});
+
+Deno.test("create_payment_echec_stripe", async () => {
+  const sansUrl = deps({ priceId: "price_test_conf", createSession: () => Promise.resolve({ url: null }) });
+  const leve = deps({ priceId: "price_test_conf", createSession: () => Promise.reject(new Error("stripe")) });
+  for (const { d } of [sansUrl, leve]) {
+    const res = await handleCreatePayment(requete(), d);
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: "payment_creation_failed" });
+  }
 });

@@ -7,6 +7,7 @@ import { Crown, KeyRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
+import { cleErreurPaiement } from "@/lib/paiementStripe";
 
 export default function UpgradeBanner() {
   const { t } = useTranslation();
@@ -23,8 +24,8 @@ export default function UpgradeBanner() {
     setUpgrading(true);
     try {
       await startPayment();
-    } catch {
-      // silent
+    } catch (err) {
+      toast({ title: t("common.error"), description: t(cleErreurPaiement(err)), variant: "destructive" });
     } finally {
       setUpgrading(false);
     }
