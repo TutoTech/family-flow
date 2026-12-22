@@ -219,8 +219,8 @@ reset role;
 
 -- ── Adhésions fermées après le marqueur (CA-07) ──────────────────────────────────────────────────────────────
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","session_id":"s-test"}', true);
-select throws_ok($$select * from public.join_family_by_invite_code('aaaa1111')$$, 'P0001', 'invalid_invite_code',
-  'CA-07 : adhésion par code refusée après le marqueur');
+select is_empty($$select * from public.join_family_by_invite_code('aaaa1111')$$,
+  'CA-07 : adhésion par code refusée après le marqueur (aucune ligne)');
 reset role;
 select throws_ok($$select public.attach_child_to_family('00000000-0000-4000-8000-0000000000f2', 'a0000000-0000-4000-8000-00000000000a')$$,
   'P0001', 'family_deleting', 'CA-07 : rattachement d''un enfant refusé après le marqueur');

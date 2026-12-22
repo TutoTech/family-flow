@@ -12,6 +12,7 @@ import { classifyJoinFamilyError, type JoinFamilyErrorKind } from "@/lib/joinFam
 
 // Titre et description du toast pour chaque refus de la RPC ; sans description, le message brut est affiché.
 const JOIN_ERROR_TOASTS: Record<JoinFamilyErrorKind, { title: string; desc?: string }> = {
+  tooManyAttempts: { title: "family.tooManyAttempts", desc: "family.tooManyAttemptsDesc" },
   invalidCode: { title: "family.invalidCode", desc: "family.invalidCodeDesc" },
   alreadyInFamily: { title: "family.alreadyInFamily", desc: "family.alreadyInFamilyDesc" },
   limitReached: { title: "payment.limitReached", desc: "payment.limitReachedDesc" },
@@ -47,6 +48,13 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
         const message = getErrorMessage(error);
         const keys = JOIN_ERROR_TOASTS[classifyJoinFamilyError(message)];
         toast({ title: t(keys.title), description: keys.desc ? t(keys.desc) : message, variant: "destructive" });
+        return;
+      }
+
+      // Code inconnu : la RPC ne renvoie aucune ligne (sans exception, pour que l'essai raté reste compté).
+      // Le dialogue reste ouvert avec le code saisi, pour permettre de le corriger.
+      if (!data || data.length === 0) {
+        toast({ title: t("family.invalidCode"), description: t("family.invalidCodeDesc"), variant: "destructive" });
         return;
       }
 

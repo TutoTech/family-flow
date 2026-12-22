@@ -48,8 +48,8 @@ select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d3"}', true);
 select throws_ok($$update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = auth.uid()$$,
   '42501', 'family_change_forbidden', 'CA-02 : rattachement direct d''un compte sans foyer refusé');
-select throws_ok($$select * from public.join_family_by_invite_code('zzzz9999')$$, 'P0001', 'invalid_invite_code', 'CA-07 : code inconnu refusé');
-select throws_ok($$select * from public.join_family_by_invite_code('')$$, 'P0001', 'invalid_invite_code', 'CA-07 : code vide refusé');
+select is_empty($$select * from public.join_family_by_invite_code('zzzz9999')$$, 'CA-07 : code inconnu refusé (aucune ligne)');
+select is_empty($$select * from public.join_family_by_invite_code('')$$, 'CA-07 : code vide refusé (aucune ligne)');
 
 reset role;
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000a1'),

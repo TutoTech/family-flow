@@ -86,8 +86,8 @@ select is(public.get_child_login_email('noé', current_setting('test.code_maj'))
 
 -- CA-10 : un code inconnu de 12 caractères est refusé à l'adhésion.
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d6"}', true);
-select throws_ok($$select * from public.join_family_by_invite_code('000000000000')$$, 'P0001', 'invalid_invite_code',
-  'CA-10 : code inconnu de 12 caractères refusé');
+select is_empty($$select * from public.join_family_by_invite_code('000000000000')$$,
+  'CA-10 : code inconnu de 12 caractères refusé (aucune ligne)');
 reset role;
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d6'), null::uuid,
   'CA-10 : P6 reste sans foyer');

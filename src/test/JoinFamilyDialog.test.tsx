@@ -50,6 +50,7 @@ describe("JoinFamilyDialog", () => {
   });
 
   it.each([
+    ["too_many_attempts", "family.tooManyAttempts"],
     ["invalid_invite_code", "family.invalidCode"],
     ["already_in_family", "family.alreadyInFamily"],
     ["Family member limit reached: maximum 1 child(ren) for free plan", "payment.limitReached"],
@@ -62,6 +63,24 @@ describe("JoinFamilyDialog", () => {
     );
     expect(onJoined).not.toHaveBeenCalled();
     expect(fromMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "family.join" })).toBeEnabled());
+  });
+
+  it("une réponse sans ligne est traitée comme un code invalide", async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    const { onOpenChange, onJoined } = renderAndSubmit("zzzzzzzzzzzz");
+    await waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith({
+        title: "family.invalidCode",
+        description: "family.invalidCodeDesc",
+        variant: "destructive",
+      }),
+    );
+    expect(onJoined).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(toastMock).not.toHaveBeenCalledWith(expect.objectContaining({ title: "family.welcomeJoined" }));
+    // Le code reste saisi pour pouvoir le corriger.
+    expect(screen.getByLabelText("family.inviteCode")).toHaveValue("zzzzzzzzzzzz");
     await waitFor(() => expect(screen.getByRole("button", { name: "family.join" })).toBeEnabled());
   });
 });

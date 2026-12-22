@@ -10,4 +10,8 @@ describe("classifyJoinFamilyError", () => {
   ])("classe « %s » en %s", (message, kind) => {
     expect(classifyJoinFamilyError(message)).toBe(kind);
   });
+
+  it("reconnaît le blocage après trop de tentatives", () => {
+    expect(classifyJoinFamilyError("too_many_attempts")).toBe("tooManyAttempts");
+  });
 });
