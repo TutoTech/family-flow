@@ -19,22 +19,28 @@ update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' wh
 
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A', '18:00', 10, '00000000-0000-4000-8000-0000000000a1');
+-- WORK-458 : une seule instance par modèle et par jour. Chaque instance qui partage son jour avec une autre sur …71
+-- reçoit son propre modèle, clone de …71 (id 71…<suffixe de l'instance>).
+insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, requires_photo, created_by_user_id)
+select ('71000000-0000-4000-8000-0000000000' || k)::uuid, family_id, assigned_to_user_id, title, due_time, points_reward,
+  requires_photo, created_by_user_id
+from public.task_templates, unnest(array['a6', 'a7', 'a8', 'a9']) k where id = '70000000-0000-4000-8000-000000000071';
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle B', '18:00', 10, '00000000-0000-4000-8000-0000000000b1');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a5000000-0000-4000-8000-0000000000a5', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
-  ('a5000000-0000-4000-8000-0000000000a6', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a5000000-0000-4000-8000-0000000000a6', '71000000-0000-4000-8000-0000000000a6', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
-  ('a5000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a5000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   -- Instance du foyer B (enfant d1) et instance supplémentaire du foyer A (enfant c1).
   ('b5000000-0000-4000-8000-0000000000b5', '70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b',
    '00000000-0000-4000-8000-0000000000d1', current_date - 1, now() - interval '1 day'),
-  ('a5000000-0000-4000-8000-0000000000a9', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a5000000-0000-4000-8000-0000000000a9', '71000000-0000-4000-8000-0000000000a9', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date - 1, now() - interval '1 day'),
   -- Instance du foyer A assignée à l'enfant du foyer B : permet d'atteindre la garde du déclencheur (CA-08).
-  ('a5000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a5000000-0000-4000-8000-0000000000a8', '71000000-0000-4000-8000-0000000000a8', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000d1', current_date - 1, now() - interval '1 day');
 update public.child_stats set current_points = 100, wallet_balance = 10
   where child_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1');

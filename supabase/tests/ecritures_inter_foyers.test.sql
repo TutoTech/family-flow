@@ -28,6 +28,12 @@ insert into public.rewards (id, family_id, title, cost_points) values
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle A', '18:00', 10, '00000000-0000-4000-8000-0000000000a1'),
   ('70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle B', '18:00', 10, '00000000-0000-4000-8000-0000000000b1');
+-- WORK-458 : une seule instance par modèle et par jour. Chaque instance qui partage son jour avec une autre sur …71
+-- reçoit son propre modèle, clone de …71 (id 71…<suffixe de l'instance>).
+insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, requires_photo, created_by_user_id)
+select ('71000000-0000-4000-8000-0000000000' || k)::uuid, family_id, assigned_to_user_id, title, due_time, points_reward,
+  requires_photo, created_by_user_id
+from public.task_templates, unnest(array['a6', 'a7']) k where id = '70000000-0000-4000-8000-000000000071';
 -- Instance existante du foyer A (…a5), cible des mises à jour inter-foyers.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a5000000-0000-4000-8000-0000000000a5', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
@@ -151,7 +157,7 @@ select is((select count(*) from public.reward_redemptions where reward_id in ('f
 
 -- Ligne source incohérente (instance du foyer A assignée à l'enfant B) créée par le propriétaire : l'enfant B ne peut pas la déplacer.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
-  ('a6000000-0000-4000-8000-0000000000a6', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a6000000-0000-4000-8000-0000000000a6', '71000000-0000-4000-8000-0000000000a6', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day');
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set family_id = 'b0000000-0000-4000-8000-00000000000b',
@@ -183,7 +189,7 @@ select throws_ok($$update public.reward_redemptions set status = 'approved' wher
 reset role;
 -- Instances incohérentes créées par le propriétaire pour tester la validation sous service_role.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
-  ('a7000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+  ('a7000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
   ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
@@ -245,7 +251,7 @@ insert into public.penalties_log (id, family_id, child_id, rule_id, logged_by_pa
   ('d2000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', null, '00000000-0000-4000-8000-0000000000a1'),
   ('d2000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', null, '00000000-0000-4000-8000-0000000000a1');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
-  ('a7000000-0000-4000-8000-0000000000a7', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
+  ('a7000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
   ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
 insert into public.reward_redemptions (id, reward_id, child_id) values
   ('c3000000-0000-4000-8000-0000000000c3', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1'),
