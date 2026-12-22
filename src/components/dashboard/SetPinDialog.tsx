@@ -101,25 +101,27 @@ export default function SetPinDialog({ hasExistingPin, onPinSet }: Props) {
     step === "old" ? (
       <PinField
         key="old"
-        label={t("accountSwitcher.pinLabel")}
+        label={t("accountSwitcher.oldPinInputLabel")}
         value={oldPin}
         onChange={setOldPin}
+        onComplete={() => goTo("enter")}
         error={error}
         autoFocus
       />
     ) : step === "enter" ? (
       <PinField
         key="enter"
-        label={t("accountSwitcher.pinLabel")}
+        label={t("accountSwitcher.pinInputLabel")}
         value={pin}
         onChange={setPin}
+        onComplete={() => goTo("confirm")}
         error={error}
         autoFocus
       />
     ) : (
       <PinField
         key="confirm"
-        label={t("accountSwitcher.pinLabel")}
+        label={t("accountSwitcher.pinConfirmInputLabel")}
         value={confirmPin}
         onChange={setConfirmPin}
         disabled={saving}

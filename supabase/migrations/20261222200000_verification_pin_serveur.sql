@@ -14,7 +14,8 @@
 -- CREATE OR REPLACE, ON CONFLICT DO NOTHING, DROP POLICY IF EXISTS avant recréation).
 -- Retour arrière : nouvelle migration qui rétablit GRANT SELECT, UPDATE ON public.profiles TO authenticated et les
 -- définitions précédentes des politiques (20261217150000, 20261217160000, 20261217170000, 20261218140000,
--- 20260308043251) ; les tables privées peuvent rester en place sans effet.
+-- 20260308043251) et des fonctions (20261222120000, 20261222170000) ; les tables privées peuvent rester en place
+-- sans effet.
 
 CREATE SCHEMA IF NOT EXISTS private;
 
@@ -728,18 +729,8 @@ WITH CHECK (
   AND public.get_user_family_id(child_id) = public.get_user_family_id(auth.uid())
 );
 
--- child_stats : écriture directe réservée au parent avec preuve (jamais en mode enfant) ; les déclencheurs
--- SECURITY DEFINER ne passent pas par cette politique.
-ALTER POLICY "Parents can update child stats" ON public.child_stats
-TO authenticated
-USING (
-  public.has_recent_parent_pin(auth.uid())
-  AND public.get_user_family_id(child_id) = public.get_user_family_id(auth.uid())
-)
-WITH CHECK (
-  public.has_recent_parent_pin(auth.uid())
-  AND public.get_user_family_id(child_id) = public.get_user_family_id(auth.uid())
-);
+-- child_stats : plus aucune politique d'écriture directe pour les clients depuis 20261222170000 ; les soldes ne
+-- bougent que par les déclencheurs et RPC SECURITY DEFINER. Rien à ajouter ici.
 
 -- child_badges : enfant authentifié pour lui-même, ou parent avec preuve pour un enfant du foyer.
 -- check_and_award_badges() (SECURITY DEFINER, propriétaire de la table) n'est pas concerné : ne pas forcer la RLS.
@@ -817,7 +808,143 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 7. Filet de sécurité : aucune politique qui appelle ces fonctions ne reste ouverte à PUBLIC (anon n'a pas le droit
+-- 7. RPC d'écriture ouvertes aux parents ajoutées depuis : mêmes règles que les politiques
+-- ---------------------------------------------------------------------------------------------------------------
+-- « Pas fait » (20261222170000) : écriture parent, donc preuve PIN récente exigée, ce qui l'exclut aussi en mode
+-- enfant. Corps identique à la version précédente, seul le contrôle de preuve est ajouté.
+CREATE OR REPLACE FUNCTION public.marquer_tache_non_faite(_task_instance_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  _inst record;
+  _tpl record;
+  _points integer;
+  _rate numeric;
+  _wallet numeric;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'parent') THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT public.has_recent_parent_pin(auth.uid()) THEN
+    RAISE EXCEPTION 'pin_proof_required' USING ERRCODE = '42501';
+  END IF;
+
+  -- Instance du foyer de l'appelant uniquement, verrouillée contre un double clic ou un second parent.
+  -- Même erreur qu'une instance inexistante : aucun oracle sur les identifiants des autres foyers.
+  SELECT id, family_id, assigned_to_user_id, status, task_template_id
+  INTO _inst
+  FROM public.task_instances
+  WHERE id = _task_instance_id
+    AND family_id = public.get_user_family_id(auth.uid())
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  -- Rejeu (double clic, second parent) : rien à faire.
+  IF _inst.status = 'not_done' THEN
+    RETURN false;
+  END IF;
+
+  IF _inst.status <> 'pending' THEN
+    RAISE EXCEPTION 'task_not_pending' USING ERRCODE = '55000';
+  END IF;
+
+  IF _inst.assigned_to_user_id IS NULL THEN
+    RAISE EXCEPTION 'task_unassigned' USING ERRCODE = '55000';
+  END IF;
+
+  SELECT title, points_reward, overdue_penalty_enabled, overdue_penalty_points
+  INTO _tpl
+  FROM public.task_templates
+  WHERE id = _inst.task_template_id;
+
+  _points := CASE
+    WHEN COALESCE(_tpl.overdue_penalty_enabled, false) AND COALESCE(_tpl.overdue_penalty_points, 0) > 0
+      THEN _tpl.overdue_penalty_points
+    ELSE GREATEST(1, COALESCE(_tpl.points_reward, 1))
+  END;
+
+  SELECT points_to_money_rate INTO _rate FROM public.family_settings WHERE family_id = _inst.family_id;
+  _wallet := round(_points * COALESCE(_rate, 0.1), 2);
+
+  -- guard_task_instances_update laisse passer le propriétaire de la fonction (current_user hors anon/authenticated).
+  UPDATE public.task_instances
+  SET status = 'not_done',
+      completed_at = now()
+  WHERE id = _inst.id;
+
+  INSERT INTO public.penalties_log (
+    task_instance_id, child_id, family_id, logged_by_parent_id, points_amount, wallet_amount, custom_title
+  )
+  VALUES (
+    _inst.id, _inst.assigned_to_user_id, _inst.family_id, auth.uid(), _points, _wallet, _tpl.title
+  )
+  ON CONFLICT (task_instance_id) WHERE task_instance_id IS NOT NULL DO NOTHING;
+
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.marquer_tache_non_faite(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.marquer_tache_non_faite(uuid) TO authenticated, service_role;
+
+-- Couleur d'une tâche (20261222120000) : un enfant garde le même droit. Une session parent l'a en mode enfant (elle
+-- agit alors comme l'enfant, ce qui est l'usage prévu de l'écran) ou avec une preuve PIN récente ; sinon refus.
+CREATE OR REPLACE FUNCTION public.update_child_task_color(p_task_template_id uuid, p_color text)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_color text := NULLIF(p_color, '');
+BEGIN
+  -- Validation d'entrée d'abord : elle ne lit aucune donnée, donc ne révèle rien sur les modèles.
+  IF v_color IS NOT NULL AND v_color NOT IN (
+    'bg-red-100 dark:bg-red-900/40',
+    'bg-orange-100 dark:bg-orange-900/40',
+    'bg-amber-100 dark:bg-amber-900/40',
+    'bg-green-100 dark:bg-green-900/40',
+    'bg-emerald-100 dark:bg-emerald-900/40',
+    'bg-blue-100 dark:bg-blue-900/40',
+    'bg-indigo-100 dark:bg-indigo-900/40',
+    'bg-purple-100 dark:bg-purple-900/40',
+    'bg-pink-100 dark:bg-pink-900/40',
+    'bg-slate-100 dark:bg-slate-800'
+  ) THEN
+    RAISE EXCEPTION 'invalid_color' USING ERRCODE = '22023';
+  END IF;
+
+  IF public.has_role(auth.uid(), 'parent')
+     AND public.get_active_child_mode() IS NULL
+     AND NOT public.has_recent_parent_pin(auth.uid()) THEN
+    RAISE EXCEPTION 'pin_proof_required' USING ERRCODE = '42501';
+  END IF;
+
+  -- Contrôle d'appartenance et écriture en une seule instruction : pas de fenêtre entre vérification et mise à jour.
+  UPDATE public.task_templates
+     SET child_bg_color = v_color
+   WHERE id = p_task_template_id
+     AND family_id = public.get_user_family_id(auth.uid());
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_child_task_color(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_child_task_color(uuid, text) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 8. Filet de sécurité : aucune politique qui appelle ces fonctions ne reste ouverte à PUBLIC (anon n'a pas le droit
 -- EXECUTE et obtiendrait « permission denied » au lieu de 0 ligne).
 -- ---------------------------------------------------------------------------------------------------------------
 DO $$

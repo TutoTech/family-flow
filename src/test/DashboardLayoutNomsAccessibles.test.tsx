@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ role: mocks.role, signOut: mocks.signOut }) }));
 vi.mock("@/components/dashboard/AccountSwitcher", () => ({ default: () => null }));
 vi.mock("@/components/dashboard/NotificationBell", () => ({ default: () => null }));
+// Hors mode enfant : le rôle affiché est celui de la session (seul le nom des boutons est vérifié ici).
+vi.mock("@/hooks/useProfileSwitch", () => ({ useProfileSwitch: () => ({ isImpersonating: false, activeProfile: null }) }));
+vi.mock("@/components/dashboard/PinUnlockDialog", () => ({ default: () => null }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 
 import DashboardLayout from "@/components/dashboard/DashboardLayout";

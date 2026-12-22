@@ -778,7 +778,7 @@
     "pinConfirmInputLabel": "Confirmation du code PIN",
     "pinMismatch": "Les codes PIN ne correspondent pas.",
     "pinSet": "Code PIN défini avec succès !",
-    "pinLabel": "Code PIN parental (4 chiffres)",
+    "oldPinInputLabel": "Code PIN actuel",
     "enterOldPin": "Entrez d'abord votre code PIN actuel.",
     "wrongOldPin": "Le code PIN actuel est incorrect. Saisissez-le de nouveau.",
     "attemptsRemaining_one": "Encore {{count}} essai avant le blocage temporaire.",

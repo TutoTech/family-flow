@@ -89,7 +89,7 @@ export default function PinUnlockDialog() {
         {mode === "verify" ? (
           <div className="flex flex-col items-center gap-6 py-4">
             <PinField
-              label={t("accountSwitcher.pinLabel")}
+              label={t("accountSwitcher.pinInputLabel")}
               value={pin}
               onChange={(v) => { setPin(v); if (v) setError(null); }}
               onComplete={(v) => void verify(v)}

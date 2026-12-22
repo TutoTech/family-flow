@@ -778,7 +778,7 @@
     "pinConfirmInputLabel": "Confirm PIN code",
     "pinMismatch": "PIN codes don't match.",
     "pinSet": "PIN code set successfully!",
-    "pinLabel": "Parent PIN (4 digits)",
+    "oldPinInputLabel": "Current PIN code",
     "enterOldPin": "First enter your current PIN.",
     "wrongOldPin": "The current PIN is incorrect. Enter it again.",
     "attemptsRemaining_one": "{{count}} attempt left before a temporary lock.",

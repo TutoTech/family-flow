@@ -13,6 +13,11 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child'), ('e1', 'child')) u(k, r);
+-- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
+-- (la preuve elle-même est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash, last_verified_at)
+select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do update set last_verified_at = now();
 
 -- Modèles créés avant le rattachement des membres : les modèles d'exemple ne sont alors pas ajoutés au foyer.
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, requires_photo,

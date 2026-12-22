@@ -215,7 +215,7 @@ describe("sortie du mode enfant", () => {
     await waitFor(() => expect(etat?.childModeReady).toBe(true));
     await user.click(screen.getByRole("button", { name: /Léa/ }));
     await user.click(await screen.findByRole("menuitem", { name: /Papa/ }));
-    return screen.findByLabelText(i18n.t("accountSwitcher.pinLabel"));
+    return screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel"));
   }
 
   it("sortie_refuse_pin_invalide_ou_verrouille", async () => {
@@ -260,7 +260,7 @@ describe("sortie du mode enfant", () => {
     render(<ProfileSwitchProvider><AccountSwitcher /><Sonde /></ProfileSwitchProvider>);
     await waitFor(() => expect(etat?.childModeReady).toBe(true));
     await user.click(screen.getByRole("button", { name: i18n.t("common.back") }));
-    expect(await screen.findByLabelText(i18n.t("accountSwitcher.pinLabel"))).toBeInTheDocument();
+    expect(await screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel"))).toBeInTheDocument();
     expect(etat?.isImpersonating).toBe(true);
   });
 });
@@ -311,7 +311,7 @@ describe("messages d'erreur", () => {
       await waitFor(() => expect(etat?.childModeReady).toBe(true));
       await user.click(screen.getByRole("button", { name: /Léa/ }));
       await user.click(await screen.findByRole("menuitem", { name: /Papa/ }));
-      const champ = await screen.findByLabelText(i18n.t("accountSwitcher.pinLabel"));
+      const champ = await screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel"));
       repondre({ verify_parent_pin: { data: [{ valid: false, locked_until: null, remaining_attempts: 2 }] } });
       await user.type(champ, "0000");
       const alerte = await screen.findByRole("alert");
@@ -325,7 +325,7 @@ describe("messages d'erreur", () => {
       sessionStorage.clear();
     }
     for (const cle of ["pinProofRequired", "pinSetupRequired", "pinLocked", "pinLockedShort", "childModeError", "childModePending",
-      "enterOldPin", "wrongOldPin", "unlocked", "unlockTitle", "pinLabel"]) {
+      "enterOldPin", "wrongOldPin", "unlocked", "unlockTitle", "oldPinInputLabel"]) {
       for (const langue of ["fr", "en"]) {
         expect(i18n.exists(`accountSwitcher.${cle}`, { lng: langue }), `${langue}: accountSwitcher.${cle}`).toBe(true);
       }
@@ -354,7 +354,7 @@ describe("re-saisie du PIN parental", () => {
     expect(res.status).toBe(403);
     expect(await screen.findByRole("dialog")).toHaveTextContent(i18n.t("accountSwitcher.pinProofRequired"));
 
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "1234");
+    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "1234");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(mocks.rpc).toHaveBeenCalledWith("verify_parent_pin", { _pin: "1234" });
     expect(mocks.toastSuccess).toHaveBeenCalledWith(i18n.t("accountSwitcher.unlocked"));

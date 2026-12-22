@@ -153,14 +153,14 @@ describe("AccountSwitcher", () => {
     repondre({ verify_parent_pin: { data: [{ valid: false, locked_until: null, remaining_attempts: 4 }] } });
     await user.click(screen.getByRole("button", { name: /Léa/ }));
     await user.click(await screen.findByRole("menuitem", { name: /Papa/ }));
-    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinLabel")), "0000");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "0000");
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("accountSwitcher.wrongPin"));
     expect(etat?.isImpersonating).toBe(true);
     expect(mocks.rpc).toHaveBeenCalledWith("verify_parent_pin", { _pin: "0000", _target_user_id: "p1" });
 
     // Bon PIN : retour au profil parent après confirmation serveur.
     repondre({ verify_parent_pin: { data: [{ valid: true, locked_until: null, remaining_attempts: 5 }] } });
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "1234");
+    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "1234");
     await waitFor(() => expect(etat?.isImpersonating).toBe(false));
     expect(sessionStorage.getItem(CHILD_MODE_STORAGE_KEY)).toBeNull();
     // Aucune lecture du hash du PIN depuis le navigateur.
@@ -199,11 +199,10 @@ describe("SetPinDialog", () => {
     render(<SetPinDialog hasExistingPin onPinSet={onPinSet} />);
     await user.click(screen.getByRole("button", { name: i18n.t("accountSwitcher.changePin") }));
     expect(screen.getByText(i18n.t("accountSwitcher.enterOldPin"))).toBeInTheDocument();
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "1234");
-    await user.click(screen.getByRole("button", { name: i18n.t("common.next") }));
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "5678");
-    await user.click(screen.getByRole("button", { name: i18n.t("common.next") }));
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "5678");
+    // Le 4e chiffre fait passer à l'étape suivante (ancien PIN, nouveau PIN), chaque champ a son propre nom.
+    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.oldPinInputLabel")), "1234");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "5678");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinConfirmInputLabel")), "5678");
     await user.click(screen.getByRole("button", { name: i18n.t("common.save") }));
     await waitFor(() => expect(onPinSet).toHaveBeenCalled());
     expect(mocks.rpc).toHaveBeenCalledWith("set_parent_pin", { _old: "1234", _new: "5678" });
@@ -215,10 +214,10 @@ describe("SetPinDialog", () => {
     const user = userEvent.setup();
     render(<SetPinDialog hasExistingPin onPinSet={onPinSet} />);
     await user.click(screen.getByRole("button", { name: i18n.t("accountSwitcher.changePin") }));
-    for (const [pin, bouton] of [["0000", "common.next"], ["5678", "common.next"], ["5678", "common.save"]]) {
-      await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), pin);
-      await user.click(screen.getByRole("button", { name: i18n.t(bouton) }));
-    }
+    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.oldPinInputLabel")), "0000");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "5678");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinConfirmInputLabel")), "5678");
+    await user.click(screen.getByRole("button", { name: i18n.t("common.save") }));
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("accountSwitcher.wrongOldPin"));
     expect(screen.getByText(i18n.t("accountSwitcher.enterOldPin"))).toBeInTheDocument();
     expect(onPinSet).not.toHaveBeenCalled();
@@ -229,9 +228,8 @@ describe("SetPinDialog", () => {
     const user = userEvent.setup();
     render(<SetPinDialog hasExistingPin={false} />);
     await user.click(screen.getByRole("button", { name: i18n.t("accountSwitcher.setPin") }));
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "2468");
-    await user.click(screen.getByRole("button", { name: i18n.t("common.next") }));
-    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinLabel")), "2468");
+    await user.type(screen.getByLabelText(i18n.t("accountSwitcher.pinInputLabel")), "2468");
+    await user.type(await screen.findByLabelText(i18n.t("accountSwitcher.pinConfirmInputLabel")), "2468");
     await user.click(screen.getByRole("button", { name: i18n.t("common.save") }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("set_parent_pin", { _old: null, _new: "2468" }));
   });

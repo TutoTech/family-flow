@@ -3,7 +3,7 @@
 -- Foyers A (…0a) et B (…0b), au plan « family ». PA (…a1) et PA2 (…a2) parents de A, CA (…c1) et CA2 (…c2) enfants
 -- de A ; PB (…b1) parent de B, CB (…d1) enfant de B ; E1 (…e1) et E2 (…e2) enfants inscrits, sans foyer.
 begin;
-select plan(193);
+select plan(205);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -19,11 +19,16 @@ update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' wh
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1');
 
--- Modèles non obligatoires à 10 points : …71 pour CA, …72 pour CA2, …73 pour CB (foyer B).
+-- Modèles non obligatoires à 10 points : …71, …74 à …76 pour CA, …72 et …77 pour CA2, …73 pour CB (foyer B).
+-- Une instance par modèle et par jour (index unique idx_task_instances_template_date_unique).
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, is_obligatory, created_by_user_id) values
   ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle CA', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
   ('70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c2', 'Modèle CA2', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
-  ('70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle CB', '18:00', 10, false, '00000000-0000-4000-8000-0000000000b1');
+  ('70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000d1', 'Modèle CB', '18:00', 10, false, '00000000-0000-4000-8000-0000000000b1'),
+  ('70000000-0000-4000-8000-000000000074', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle CA bis', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
+  ('70000000-0000-4000-8000-000000000075', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle CA ter', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
+  ('70000000-0000-4000-8000-000000000076', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'Modèle CA quater', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1'),
+  ('70000000-0000-4000-8000-000000000077', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c2', 'Modèle CA2 bis', '18:00', 10, false, '00000000-0000-4000-8000-0000000000a1');
 insert into public.family_settings (family_id, auto_validate_after_midnight, timezone) values
   ('a0000000-0000-4000-8000-00000000000a', true, 'Europe/Paris'),
   ('b0000000-0000-4000-8000-00000000000b', false, 'Europe/Paris')
@@ -36,11 +41,11 @@ select ('a5000000-0000-4000-8000-000000000' || k)::uuid, t::uuid, f::uuid, ('000
   (now() at time zone 'Europe/Paris')::date, now() + interval '1 day', 'pending'
 from (values
   ('c11', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
-  ('c12', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
-  ('c13', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
-  ('c14', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
+  ('c12', '70000000-0000-4000-8000-000000000074', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
+  ('c13', '70000000-0000-4000-8000-000000000075', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
+  ('c14', '70000000-0000-4000-8000-000000000076', 'a0000000-0000-4000-8000-00000000000a', 'c1'),
   ('c21', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', 'c2'),
-  ('c22', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', 'c2'),
+  ('c22', '70000000-0000-4000-8000-000000000077', 'a0000000-0000-4000-8000-00000000000a', 'c2'),
   ('d11', '70000000-0000-4000-8000-000000000073', 'b0000000-0000-4000-8000-00000000000b', 'd1')
 ) i(k, t, f, u);
 insert into public.rewards (id, family_id, title, cost_points) values
@@ -584,6 +589,53 @@ update private.child_mode_sessions set expires_at = now() - interval '1 second'
 set local role authenticated; select pg_temp.jwt('a1', 's1');
 select is(public.get_active_child_mode(), null, 'test_mode_enfant_invalide_apres_changement_session (CA-43) : un contexte expiré (12 h) est ignoré');
 reset role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- test_rpc_pas_fait_preuve_pin et test_rpc_couleur_preuve_pin (CA-12, CA-39) : RPC d'écriture ouvertes aux parents
+-- ---------------------------------------------------------------------------------------------------------------
+delete from private.child_mode_sessions where parent_user_id = '00000000-0000-4000-8000-0000000000a1';
+update private.parent_pins set last_verified_at = now() - interval '6 minutes', failed_attempts = 0, locked_until = null
+  where user_id = '00000000-0000-4000-8000-0000000000a1';
+-- Instances de demain, en attente, réservées à ces tests.
+insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status) values
+  ('a5000000-0000-4000-8000-000000000c1a', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
+   '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date + 1, now() + interval '2 days', 'pending');
+update public.task_templates set child_bg_color = null where id = '70000000-0000-4000-8000-000000000071';
+
+set local role authenticated; select pg_temp.jwt('a1', 's9');
+select throws_ok($$select public.marquer_tache_non_faite('a5000000-0000-4000-8000-000000000c1a')$$, '42501', 'pin_proof_required',
+  'test_rpc_pas_fait_preuve_pin (CA-12) : « Pas fait » refusé sans preuve PIN récente');
+select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000071', 'bg-green-100 dark:bg-green-900/40')$$,
+  '42501', 'pin_proof_required', 'test_rpc_couleur_preuve_pin (CA-12) : couleur refusée au parent sans preuve ni mode enfant');
+reset role;
+-- Mode enfant CA dans la session s9, puis preuve fraîche : elle ne compte pas pendant le mode enfant.
+insert into private.child_mode_sessions (parent_user_id, session_id, child_user_id)
+  values ('00000000-0000-4000-8000-0000000000a1', 's9', '00000000-0000-4000-8000-0000000000c1');
+update private.parent_pins set last_verified_at = now() where user_id = '00000000-0000-4000-8000-0000000000a1';
+set local role authenticated; select pg_temp.jwt('a1', 's9');
+select throws_ok($$select public.marquer_tache_non_faite('a5000000-0000-4000-8000-000000000c1a')$$, '42501', 'pin_proof_required',
+  'test_rpc_pas_fait_preuve_pin (CA-39) : « Pas fait » refusé en mode enfant, même avec une preuve récente');
+select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000071', 'bg-green-100 dark:bg-green-900/40')$$,
+  'test_rpc_couleur_preuve_pin (CA-39) : en mode enfant, la session parent garde le droit de l''enfant sur la couleur');
+reset role;
+select is(pg_temp.statut('c1a'), 'pending', 'test_rpc_pas_fait_preuve_pin (CA-12, CA-39) : statut inchangé après les refus');
+select is((select count(*) from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000c1a'), 0::bigint,
+  'test_rpc_pas_fait_preuve_pin (CA-12, CA-39) : aucune pénalité après les refus');
+select is((select child_bg_color from public.task_templates where id = '70000000-0000-4000-8000-000000000071'),
+  'bg-green-100 dark:bg-green-900/40', 'test_rpc_couleur_preuve_pin (CA-39) : couleur enregistrée en mode enfant');
+-- Sortie du mode enfant, preuve récente : le parent agit pour lui-même.
+delete from private.child_mode_sessions where parent_user_id = '00000000-0000-4000-8000-0000000000a1';
+set local role authenticated; select pg_temp.jwt('a1', 's9');
+select is(public.marquer_tache_non_faite('a5000000-0000-4000-8000-000000000c1a'), true,
+  'test_rpc_pas_fait_preuve_pin (CA-12) : « Pas fait » accepté avec une preuve PIN récente');
+select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000071', 'bg-pink-100 dark:bg-pink-900/40')$$,
+  'test_rpc_couleur_preuve_pin (CA-12) : couleur acceptée au parent avec une preuve PIN récente');
+reset role;
+select is(pg_temp.statut('c1a'), 'not_done', 'test_rpc_pas_fait_preuve_pin (CA-12) : statut not_done enregistré');
+select is((select count(*) from public.penalties_log where task_instance_id = 'a5000000-0000-4000-8000-000000000c1a'), 1::bigint,
+  'test_rpc_pas_fait_preuve_pin (CA-12) : une pénalité enregistrée');
+select is((select child_bg_color from public.task_templates where id = '70000000-0000-4000-8000-000000000071'),
+  'bg-pink-100 dark:bg-pink-900/40', 'test_rpc_couleur_preuve_pin (CA-12) : couleur du parent enregistrée');
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- test_anon_zero_ligne_et_zero_execute (CA-46)

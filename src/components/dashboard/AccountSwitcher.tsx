@@ -160,7 +160,7 @@ export default function AccountSwitcher() {
             textClass="text-lg"
           />
           <PinField
-            label={t("accountSwitcher.pinLabel")}
+            label={t("accountSwitcher.pinInputLabel")}
             value={pin}
             onChange={(v) => { setPin(v); if (v) setPinError(null); }}
             onComplete={(v) => void verifyPin(v)}

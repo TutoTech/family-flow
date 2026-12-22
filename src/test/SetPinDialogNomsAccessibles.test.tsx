@@ -22,8 +22,8 @@ beforeAll(() => {
 });
 
 const MOTS = {
-  fr: { ouvrir: fr.accountSwitcher.changePin, suivant: fr.common.next, saisie: "Code PIN à 4 chiffres", confirmation: "Confirmation du code PIN" },
-  en: { ouvrir: en.accountSwitcher.changePin, suivant: en.common.next, saisie: "4-digit PIN code", confirmation: "Confirm PIN code" },
+  fr: { ouvrir: fr.accountSwitcher.changePin, suivant: fr.common.next, actuel: "Code PIN actuel", saisie: "Code PIN à 4 chiffres", confirmation: "Confirmation du code PIN" },
+  en: { ouvrir: en.accountSwitcher.changePin, suivant: en.common.next, actuel: "Current PIN code", saisie: "4-digit PIN code", confirmation: "Confirm PIN code" },
 } as const;
 
 async function ouvrir(lng: "fr" | "en") {
@@ -36,6 +36,11 @@ async function ouvrir(lng: "fr" | "en") {
     </I18nextProvider>,
   );
   await user.click(screen.getByRole("button", { name: MOTS[lng].ouvrir }));
+  // Changement d'un PIN existant : le code actuel est demandé d'abord (champ nommé lui aussi), puis le 4e chiffre
+  // passe à la saisie du nouveau code.
+  const actuel = await screen.findByLabelText(MOTS[lng].actuel);
+  expect(actuel.tagName).toBe("INPUT");
+  await user.type(actuel, "0000");
   return user;
 }
 
