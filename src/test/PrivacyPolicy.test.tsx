@@ -36,7 +36,7 @@ describe("PrivacyPolicy (/confidentialite)", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
     const texte = main.textContent ?? "";
-    expect(texte).toContain("Dernière mise à jour\u00A0: 20/12/2026");
+    expect(texte).toContain("Dernière mise à jour\u00A0: 22/12/2026");
     expect(texte).not.toContain("[JJ/MM/AAAA]");
     expect(texte).not.toContain("[30]");
 
@@ -54,6 +54,16 @@ describe("PrivacyPolicy (/confidentialite)", () => {
     // Section 11 : purge automatique quotidienne documentée.
     expect(texte).toContain(
       "Purge automatique quotidienne des photos de preuve, notifications lues et historiques expirés selon les durées choisies par le foyer",
+    );
+  });
+
+  it("politique_confidentialite_sentry : la page mentionne Sentry et les données transmises ou retirées", async () => {
+    await afficherPolitique("fr");
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const texte = screen.getByRole("main").textContent ?? "";
+    expect(texte).toMatch(
+      /Suivi des erreurs \(Sentry\).*message d'erreur.*page concernée.*navigateur.*retire les identifiants des membres du foyer.*libellés des éléments d'interface.*paramètres des adresses web.*cookies.*messages de la console.*adresse IP/s,
     );
   });
 });
