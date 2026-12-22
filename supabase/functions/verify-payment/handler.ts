@@ -78,6 +78,8 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
         dejaUtilise = true;
         continue;
       }
+      // Paiement remboursé (journal du webhook Stripe) : il ne donne plus droit au plan ; on essaie la session suivante.
+      if (data === "payment_refunded") continue;
       return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
     }
 

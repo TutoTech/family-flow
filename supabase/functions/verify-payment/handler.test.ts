@@ -151,3 +151,21 @@ Deno.test("sans_foyer_sans_session_et_erreur_rpc", async () => {
   assert.equal(r3.status, 500);
   await r3.body?.cancel();
 });
+
+Deno.test("verify_payment_paiement_rembourse", async () => {
+  // Paiement remboursé (ligne « revoquer » du journal du webhook) : le foyer reste au plan gratuit, sans erreur.
+  const rembourse = deps({ claim: () => Promise.resolve({ data: "payment_refunded", error: null }) });
+  const res = await handleVerifyPayment(requete(), rembourse.d);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { plan: "free" });
+
+  // Une autre session liée, non remboursée, reste réclamable.
+  const reponses = ["payment_refunded", "ok"];
+  const ensuite = deps(
+    { claim: () => Promise.resolve({ data: reponses.shift(), error: null }) },
+    [session(), session({ payment_intent: "pi_test_2" })],
+  );
+  const res2 = await handleVerifyPayment(requete(), ensuite.d);
+  assert.equal(res2.status, 200);
+  assert.deepEqual(await res2.json(), { plan: "family" });
+});

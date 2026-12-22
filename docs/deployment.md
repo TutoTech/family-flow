@@ -163,6 +163,17 @@ Google OAuth) sont dans le coffre **OpenBao** de server2 ; Coolify ne garde que 
 jamais faire tourner (« rotation ») les clés JWT sans plan : toutes les sessions et la clé intégrée au frontend
 seraient invalidées.
 
+**Webhook Stripe** : l'Edge Function `stripe-webhook` (chemin `/functions/v1/stripe-webhook` du Supabase auto-hébergé)
+active le Plan Famille à la réception d'un paiement et le révoque sur remboursement total. Elle est appelée par Stripe
+**sans JWT** : la passerelle ne doit pas exiger de jeton pour cette fonction, l'authenticité venant de la signature
+`Stripe-Signature`. Variables lues : `STRIPE_WEBHOOK_SECRET` (secret de signature fourni par Stripe à l'enregistrement
+de l'adresse, à ranger dans le coffre ; sans lui, la fonction répond 500 `webhook_not_configured`), `STRIPE_SECRET_KEY`
+(lecture des articles de la session), `STRIPE_PRICE_ID_FAMILY` (seul prix qui active le plan ; sans lui, les paiements
+reçoivent 500 et Stripe les renverra), `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`. Événements à abonner chez Stripe :
+`checkout.session.completed`, `checkout.session.async_payment_succeeded` et `charge.refunded` ; tout autre événement est
+acquitté et ignoré. Ordre de mise en service : migration `…_webhook_stripe.sql`, copie des Edge Functions, puis
+enregistrement de l'adresse chez Stripe.
+
 ---
 
 ## 8. En-têtes de sécurité HTTP
