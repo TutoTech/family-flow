@@ -2,6 +2,8 @@
  * Vérification d'un paiement Stripe, sans dépendance Deno ni Stripe : les accès externes sont injectés.
  */
 
+import { journaliserErreur } from "../_shared/journalErreur.ts";
+
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -69,7 +71,7 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
     for (const s of candidates) {
       const { data, error } = await deps.claim(familyId, s.payment_intent as string);
       if (error) {
-        console.error("Verify payment error:", error);
+        journaliserErreur("verify-payment : échec de claim_stripe_payment", error);
         return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
       }
       if (data === "ok") return json({ plan: "family" });
@@ -86,7 +88,7 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
     if (dejaUtilise) return json({ error: "payment_already_used" }, 409);
     return json({ plan: "free" });
   } catch (error) {
-    console.error("Verify payment error:", error);
+    journaliserErreur("verify-payment : échec de la vérification", error);
     return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
   }
 }
