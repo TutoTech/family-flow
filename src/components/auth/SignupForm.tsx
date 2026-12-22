@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { toast } from "@/hooks/use-toast";
 import { UserPlus, Mail, Lock, User, Users, Baby, Hash } from "lucide-react";
 import { getErrorMessage } from "@/lib/utils";
+import { lireCodeErreurFonction } from "@/lib/edgeFunctionError";
 
 type AppRole = "parent" | "child";
 
@@ -60,9 +61,8 @@ export default function SignupForm() {
         body: { name: name.trim(), family_invite_code: familyCode.trim(), password },
       });
 
-      if (error) throw error;
-
-      const errorCode = data?.error;
+      // Un refus de la fonction arrive en statut non 2xx : son code est alors dans le corps de l'erreur.
+      const errorCode = data?.error ?? (await lireCodeErreurFonction(error));
       if (errorCode === "invalid_invite_code") {
         throw new Error(t("family.invalidCodeDesc"));
       } else if (errorCode === "name_already_taken") {
@@ -71,9 +71,11 @@ export default function SignupForm() {
         throw new Error(t("payment.limitReachedDesc"));
       } else if (errorCode === "password_too_short") {
         throw new Error(t("auth.passwordTooShort"));
-      } else if (errorCode) {
-        throw new Error(errorCode);
+      } else if (data?.error) {
+        throw new Error(data.error);
       }
+      // Code inconnu en statut non 2xx : message générique d'origine, sans détail venu du serveur.
+      if (error) throw error;
 
       // Connexion automatique avec l'email synthétique retourné
       await signIn(data.auth_email, password);
