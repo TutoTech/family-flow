@@ -53,6 +53,11 @@ serve((req) => {
       const sessions = await stripe.checkout.sessions.list({ customer: customers.data[0].id, limit: 10 });
       return sessions.data;
     },
+    prixPlanFamille: Deno.env.get("STRIPE_PRICE_ID_FAMILY"),
+    prixDesArticles: async (sessionId) => {
+      const articles = await stripe.checkout.sessions.listLineItems(sessionId, { limit: 100 });
+      return articles.data.map((article: Stripe.LineItem) => article.price?.id ?? null);
+    },
     claim: (familyId, paymentIntentId) =>
       supabaseAdmin.rpc("claim_stripe_payment", { _family_id: familyId, _payment_intent_id: paymentIntentId }),
   });

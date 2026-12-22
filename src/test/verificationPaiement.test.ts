@@ -16,6 +16,7 @@ describe("classerVerificationPaiement", () => {
   it.each([
     { data: null, enErreur: true, code: undefined, attendu: "erreur" },
     { data: null, enErreur: true, code: "unauthorized", attendu: "erreur" },
+    { data: null, enErreur: true, code: "payment_not_configured", attendu: "erreur" },
     { data: { plan: "free" }, enErreur: false, code: undefined, attendu: "en_attente" },
     { data: { plan: "family" }, enErreur: false, code: undefined, attendu: "active" },
     { data: "inattendu", enErreur: false, code: undefined, attendu: "erreur" },

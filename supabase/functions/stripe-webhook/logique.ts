@@ -1,5 +1,6 @@
 /**
- * Interprétation d'un événement Stripe déjà vérifié (signature) : module pur, sans import, testé par Vitest.
+ * Interprétation d'un événement Stripe déjà vérifié (signature) : module pur, sans dépendance externe (seul import :
+ * la règle partagée `_shared/planFamille.ts`), testé par Vitest.
  * Seuls trois types agissent sur le plan (ADR « Événements traités ») ; tout le reste est acquitté et ignoré.
  */
 
@@ -80,11 +81,4 @@ export function interpreterEvenement(evt: EvenementStripe): Interpretation {
   }
 }
 
-/**
- * La session n'achète que le Plan Famille : au moins un article, et tous au prix configuré côté serveur.
- * Sans ce contrôle, une session payée pour un autre produit du compte Stripe, portant l'id d'un utilisateur dans
- * client_reference_id, activerait le plan (ADR « Contrôle de l'article payé »).
- */
-export function sessionAchetePlanFamille(prixDesArticles: readonly (string | null)[], prixAttendu: string): boolean {
-  return prixDesArticles.length > 0 && prixDesArticles.every((prix) => prix === prixAttendu);
-}
+export { sessionAchetePlanFamille } from "../_shared/planFamille.ts";
