@@ -190,6 +190,11 @@ jamais faire tourner (« rotation ») les clés JWT sans plan : toutes les sessi
 seraient invalidées. L'Edge Function `create-payment` lit l'identifiant du prix Stripe du Plan Famille dans la variable
 `STRIPE_PRICE_ID_FAMILY` : ce n'est pas un secret, mais elle est obligatoire (sans elle, la fonction répond
 `payment_not_configured` et aucun achat n'est possible).
+Elle lit aussi `PUBLIC_SITE_URL`, l'origine publique du frontend (ici `https://stop-repeat.tutotech.org`, pas un
+secret) : c'est la seule base de `success_url` et `cancel_url`, l'en-tête `Origin` de l'appelant n'est jamais utilisé.
+Absente ou invalide (autre que `https`, ou `http` hors `localhost` et `127.0.0.1`), la fonction utilise l'origine de
+production et l'écrit dans le journal (`PUBLIC_SITE_URL absent` ou `invalide`) ; seule l'origine est gardée (chemin
+et requête ignorés).
 
 **Webhook Stripe** : l'Edge Function `stripe-webhook` (chemin `/functions/v1/stripe-webhook` du Supabase auto-hébergé)
 active le Plan Famille à la réception d'un paiement et le révoque sur remboursement total. Elle est appelée par Stripe

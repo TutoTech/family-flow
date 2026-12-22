@@ -169,3 +169,49 @@ Deno.test("verify_payment_paiement_rembourse", async () => {
   assert.equal(res2.status, 200);
   assert.deepEqual(await res2.json(), { plan: "family" });
 });
+
+/** Remplace console.error le temps de l'appel et renvoie les arguments reçus à chaque appel. */
+async function captureJournal<T>(action: () => Promise<T>): Promise<{ resultat: T; appels: unknown[][] }> {
+  const appels: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    appels.push(args);
+  };
+  try {
+    const resultat = await action();
+    return { resultat, appels };
+  } finally {
+    console.error = original;
+  }
+}
+
+const ERREUR_VERIFICATION = { error: "Une erreur est survenue lors de la vérification du paiement." };
+
+Deno.test("verify_payment_journal_erreur_stripe_sans_email", async () => {
+  const erreurStripe = Object.assign(new Error("No such customer: parent@example.test"), {
+    type: "StripeInvalidRequestError",
+    code: "resource_missing",
+    requestId: "req_test",
+    param: "email",
+    raw: { message: "parent@example.test" },
+  });
+  const { d } = deps({ listSessions: () => Promise.reject(erreurStripe) });
+  const { resultat: res, appels } = await captureJournal(() => handleVerifyPayment(requete(), d));
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), ERREUR_VERIFICATION);
+  assert.deepEqual(appels, [[
+    "verify-payment : échec de la vérification",
+    { type: "StripeInvalidRequestError", code: "resource_missing", requestId: "req_test" },
+  ]]);
+  assert.equal(JSON.stringify(appels).includes(PARENT.email), false);
+});
+
+Deno.test("verify_payment_journal_erreur_claim_code_seul", async () => {
+  const erreur = { message: "m parent@example.test", details: "d parent@example.test", hint: "h", code: "P0001" };
+  const { d } = deps({ claim: () => Promise.resolve({ data: null, error: erreur }) });
+  const { resultat: res, appels } = await captureJournal(() => handleVerifyPayment(requete(), d));
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), ERREUR_VERIFICATION);
+  assert.deepEqual(appels, [["verify-payment : échec de claim_stripe_payment", { code: "P0001" }]]);
+  assert.equal(JSON.stringify(appels).includes(PARENT.email), false);
+});

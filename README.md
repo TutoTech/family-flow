@@ -895,21 +895,26 @@ Sans le secret `service_role_key`, les appels sont ignorés avec un avertissemen
 
 ---
 
-### 📝 Étape 9 — Mettre à jour le Price ID Stripe
+### 📝 Étape 9 — Configurer le prix Stripe et l'adresse de retour
 
-Le fichier `supabase/functions/create-payment/index.ts` contient un Price ID Stripe en dur :
-
-```typescript
-const FAMILY_PLAN_PRICE_ID = "price_1T8n4uRtcZeziopYZiwgCS2J";
-```
-
-Ce Price ID est lié au compte Stripe du projet original. **Vous devez créer votre propre produit et prix dans Stripe** :
+Aucun code n'est à modifier : l'Edge Function `create-payment` lit sa configuration dans les variables de l'Edge Runtime.
+**Vous devez créer votre propre produit et prix dans Stripe** :
 
 1. Allez sur [dashboard.stripe.com/products](https://dashboard.stripe.com/products)
 2. Cliquez **« Add product »**
 3. Nom : `Plan Famille`, Prix : `10.00 EUR`, Type : **One-time**
 4. Une fois créé, copiez le **Price ID** (commence par `price_`)
-5. Remplacez la valeur dans `supabase/functions/create-payment/index.ts`
+
+Renseignez ensuite deux variables de l'Edge Runtime (ce ne sont pas des secrets) :
+
+- `STRIPE_PRICE_ID_FAMILY` : le Price ID copié à l'étape 4 ;
+- `PUBLIC_SITE_URL` : l'origine publique de votre frontend, par exemple `https://votre-domaine.example`. C'est la seule
+  base des adresses de retour après paiement (`/payment-success` et `/dashboard`).
+
+> ⚠️ Sans `PUBLIC_SITE_URL` (ou avec une valeur invalide), le retour après paiement se fait vers
+> `https://stop-repeat.tutotech.org`, le site du projet d'origine, et non vers votre instance.
+
+Le détail des variables est dans [`docs/deployment.md`](docs/deployment.md) (§7).
 
 ---
 
@@ -1328,7 +1333,7 @@ Utilisez cette checklist pour vérifier que tout fonctionne :
 | Fichier | Modification | Raison |
 |---|---|---|
 | `.env` | Mettre vos propres clés Supabase | Pointe vers votre projet Supabase |
-| `supabase/functions/create-payment/index.ts` | Changer le `FAMILY_PLAN_PRICE_ID` | Price ID Stripe propre à votre compte |
+| Variables de l'Edge Runtime | Définir STRIPE_PRICE_ID_FAMILY et PUBLIC_SITE_URL | Prix Stripe de votre compte et adresse de retour après paiement |
 | `staticwebapp.config.json` | Créer ce fichier (routing SPA) | Nécessaire pour Azure Static Web Apps |
 | Fonction SQL `send_push_on_notification` | Mettre à jour l'URL et la clé | Pointe vers votre projet Supabase |
 
