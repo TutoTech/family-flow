@@ -15,11 +15,14 @@ select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-00
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('a2', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child'),
   ('e1', 'parent'), ('e2', 'child'), ('f1', 'parent'), ('f2', 'child')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -121,7 +124,7 @@ select is((select count(*) from pg_policy where polrelid = 'storage.objects'::re
   0::bigint, 'CA-08b : l''ancienne politique permissive de task-evidence est retirée');
 
 -- ── Gardes d'envoi Storage avant le marqueur (CA-08b) ─────────────────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'a0000000-0000-4000-8000-00000000000a/a5000000-0000-4000-8000-0000000000a5/nouvelle.jpg')$$,
   'CA-08b : un parent de A envoie une preuve sous son foyer');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'b0000000-0000-4000-8000-00000000000b/b5000000-0000-4000-8000-0000000000b5/intrus.jpg')$$,
@@ -142,11 +145,11 @@ select is(pg_temp.lignes_touchees($$update storage.objects set metadata = '{}'::
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('other-bucket', 'a0000000-0000-4000-8000-00000000000a/x')$$,
   '42501', null, 'CA-08b : le bucket inconnu n''est pas couvert par la garde');
 -- L'enfant de A envoie aussi des preuves.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'a0000000-0000-4000-8000-00000000000a/a5000000-0000-4000-8000-0000000000a5/enfant.jpg')$$,
   'CA-08b : l''enfant de A envoie une preuve sous son foyer');
 -- X1 est en onboarding (sans foyer) : avatar oui, preuve non.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","session_id":"s-test"}', true);
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-4000-8000-0000000000e1/avatar')$$,
   'CA-08b : un utilisateur sans foyer envoie son avatar');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'a0000000-0000-4000-8000-00000000000a/x/preuve.jpg')$$,
@@ -157,14 +160,14 @@ select throws_ok($$insert into storage.objects (bucket_id, name) values ('avatar
 reset role;
 
 -- ── Adhésions avant le marqueur : possibles (CA-07 nominal) ───────────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","session_id":"s-test"}', true);
 select lives_ok($$select * from public.join_family_by_invite_code('cccc3333')$$, 'CA-07 : adhésion possible tant que le foyer n''est pas fermé');
 reset role;
 select lives_ok($$select public.attach_child_to_family('00000000-0000-4000-8000-0000000000e2', 'c0000000-0000-4000-8000-00000000000c')$$,
   'CA-07 : rattachement d''un enfant possible tant que le foyer n''est pas fermé');
 
 -- ── Un client ne contourne ni le marqueur ni la garde (CA-14) ────────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select throws_ok($$update public.families set deletion_started_at = now() where id = 'a0000000-0000-4000-8000-00000000000a'$$,
   '42501', 'deletion_marker_forbidden', 'CA-14 : un parent ne pose pas le marqueur directement');
 select lives_ok($$update public.families set name = 'Foyer A renommé' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
@@ -173,13 +176,13 @@ select throws_ok($$select public.begin_family_deletion('00000000-0000-4000-8000-
   '42501', null, 'CA-14 : un parent authentifié ne peut pas appeler la RPC privilégiée');
 select throws_ok($$select * from public.family_deletion_jobs$$, '42501', null, 'CA-11a : lecture du journal refusée à un parent');
 select throws_ok($$delete from public.family_deletion_jobs$$, '42501', null, 'CA-11a : écriture du journal refusée à un parent');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select throws_ok($$select * from public.family_deletion_jobs$$, '42501', null, 'CA-11a : lecture du journal refusée à un enfant');
 select throws_ok($$select public.begin_family_deletion('00000000-0000-4000-8000-0000000000c1')$$,
   '42501', null, 'CA-14 : un enfant ne peut pas appeler la RPC privilégiée');
 select is(pg_temp.lignes_touchees($$delete from public.families where id = 'a0000000-0000-4000-8000-00000000000a'$$), 0::bigint,
   'CA-14 : un enfant ne supprime pas le foyer');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","session_id":"s-test"}', true);
 select is(pg_temp.lignes_touchees($$delete from public.families where id = 'a0000000-0000-4000-8000-00000000000a'$$), 0::bigint,
   'CA-14 : un parent de B ne supprime pas le foyer A');
 select is((select count(*) from public.families where id = 'a0000000-0000-4000-8000-00000000000a'), 0::bigint, 'CA-14 : le foyer A est invisible depuis B');
@@ -215,7 +218,7 @@ select is((select count(*) from public.family_deletion_jobs), 1::bigint, 'CA-11 
 reset role;
 
 -- ── Adhésions fermées après le marqueur (CA-07) ──────────────────────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","session_id":"s-test"}', true);
 select throws_ok($$select * from public.join_family_by_invite_code('aaaa1111')$$, 'P0001', 'invalid_invite_code',
   'CA-07 : adhésion par code refusée après le marqueur');
 reset role;
@@ -225,17 +228,17 @@ select is((select count(*) from public.profiles where user_id in ('00000000-0000
   and family_id is not null), 0::bigint, 'CA-07 : aucun profil rattaché à A après le marqueur');
 
 -- ── Envois Storage refusés après le marqueur, B inchangé (CA-08b) ────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'a0000000-0000-4000-8000-00000000000a/a5000000-0000-4000-8000-0000000000a5/tardive.jpg')$$,
   '42501', null, 'CA-08b : preuve refusée au parent de A après le marqueur');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-4000-8000-0000000000a1/avatar3')$$,
   '42501', null, 'CA-08b : insertion d''avatar refusée après le marqueur');
 select throws_ok($$update storage.objects set metadata = '{"a":1}'::jsonb where bucket_id = 'avatars' and name = '00000000-0000-4000-8000-0000000000a1/avatar'$$,
   '42501', null, 'CA-08b : remplacement d''avatar refusé après le marqueur');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'a0000000-0000-4000-8000-00000000000a/a5000000-0000-4000-8000-0000000000a5/enfant-tardive.jpg')$$,
   '42501', null, 'CA-08b : preuve refusée à l''enfant de A après le marqueur');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","session_id":"s-test"}', true);
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('task-evidence', 'b0000000-0000-4000-8000-00000000000b/b5000000-0000-4000-8000-0000000000b5/nouvelle.jpg')$$,
   'CA-08b : B peut toujours envoyer une preuve');
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-4000-8000-0000000000b1/avatar')$$,

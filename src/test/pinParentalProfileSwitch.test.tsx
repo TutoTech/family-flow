@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     loading: false,
   },
   members: [] as Array<{ user_id: string; name: string; avatar_url: string | null; role: "parent" | "child"; has_pin: boolean }>,
+  membersError: null as { code: string; message: string } | null,
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -34,7 +35,7 @@ vi.mock("@/hooks/useAuth", () => ({
     loading: mocks.auth.loading,
   }),
 }));
-vi.mock("@/hooks/useFamilyMembers", () => ({ useFamilyMembers: () => ({ data: mocks.members }) }));
+vi.mock("@/hooks/useFamilyMembers", () => ({ useFamilyMembers: () => ({ data: mocks.members, error: mocks.membersError }) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }));
 vi.mock("@/components/dashboard/AvatarEditorDialog", () => ({ default: () => null }));
 // Les avatars (URL signée via React Query) ne concernent pas ces scénarios.
@@ -73,6 +74,7 @@ beforeEach(() => {
     { user_id: "p1", name: "Papa", avatar_url: null, role: "parent", has_pin: true },
     { user_id: "c1", name: "Léa", avatar_url: null, role: "child", has_pin: false },
   ];
+  mocks.membersError = null;
   sessionStorage.clear();
   repondre({ activate_child_mode: {}, get_active_child_mode: { data: null } });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -165,6 +167,20 @@ describe("AccountSwitcher", () => {
     expect(sessionStorage.getItem(CHILD_MODE_STORAGE_KEY)).toBeNull();
     // Aucune lecture du hash du PIN depuis le navigateur.
     expect(mocks.from).not.toHaveBeenCalledWith("profiles");
+  });
+});
+
+describe("AccountSwitcher pendant une mise à jour du serveur", () => {
+  it("mise_a_jour_serveur_en_cours : message clair, aucun changement de profil proposé", async () => {
+    // Interface déjà déployée, base pas encore migrée : la RPC des PIN n'existe pas encore (PostgREST PGRST202).
+    mocks.members = [];
+    mocks.membersError = { code: "PGRST202", message: "Could not find the function public.get_family_pins without parameters" };
+    const user = userEvent.setup();
+    render(<ProfileSwitchProvider><AccountSwitcher /></ProfileSwitchProvider>);
+    await user.click(await screen.findByRole("button", { name: /Papa/ }));
+    expect(await screen.findByText(i18n.t("common.serverUpdating"))).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Léa/ })).toBeNull();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("activate_child_mode", expect.anything());
   });
 });
 

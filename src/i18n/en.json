@@ -33,7 +33,8 @@
     "moveDown": "Move “{{title}}” down",
     "actionsFor": "Actions for “{{title}}”",
     "retry": "Retry",
-    "close": "Close"
+    "close": "Close",
+    "serverUpdating": "A server update is in progress. Please try again in a few minutes."
   },
   "nav": {
     "features": "Features",

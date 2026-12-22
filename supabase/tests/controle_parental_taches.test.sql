@@ -12,11 +12,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -96,7 +99,7 @@ select hasnt_trigger('public', 'task_instances', 'on_child_task_not_done', 'aucu
 ---------------------------------------------------------------------------------------------------------------
 -- Session de l'enfant CA.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 
 -- CA-01 : transitions de validation réservées aux parents.
 select throws_ok($$update public.task_instances set status = 'validated' where id = 'a5000000-0000-4000-8000-000000000001'$$,
@@ -113,7 +116,7 @@ select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-01 : points et tirelire incha
 
 -- CA-02 : colonnes protégées.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.task_instances set assigned_to_user_id = '00000000-0000-4000-8000-0000000000a1' where id = 'a5000000-0000-4000-8000-000000000002'$$,
   '42501', null, 'CA-02 : assigned_to_user_id protégé');
 select throws_ok($$update public.task_instances set family_id = 'b0000000-0000-4000-8000-00000000000b' where id = 'a5000000-0000-4000-8000-000000000002'$$,
@@ -144,7 +147,7 @@ select is((select row(assigned_to_user_id, family_id, task_template_id, validate
 
 -- CA-03 : transitions légitimes de l'enfant (sans photo requise).
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.task_instances set status = 'awaiting_validation', completed_at = now() where id = 'a5000000-0000-4000-8000-000000000003'$$,
   'CA-03 : pending → awaiting_validation');
 select lives_ok($$update public.task_instances set status = 'pending', completed_at = null where id = 'a5000000-0000-4000-8000-000000000003'$$,
@@ -159,7 +162,7 @@ select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-03 : points et tirelire incha
 -- CA-22 : pas de soumission d'une tâche en retard ni d'un jour passé (la validation automatique après minuit,
 -- activée sur le foyer, validerait sinon sans parent). Le jour même reste accepté (CA-03).
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000005'$$,
   '42501', 'task_status_transition_forbidden', 'CA-22 : late → awaiting_validation refusé');
 select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000019'$$,
@@ -178,7 +181,7 @@ select is(pg_temp.statut('04') || '/' || pg_temp.statut('17') || '/' || pg_temp.
 
 -- CA-04 : preuve photo contrôlée par le serveur.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000006'$$,
   '42501', 'photo_evidence_required', 'CA-04 : sans photo, refusé');
 insert into public.task_evidence_photos (task_instance_id, uploaded_by_user_id, storage_key, deleted_at)
@@ -194,7 +197,7 @@ select is(pg_temp.statut('06'), 'awaiting_validation', 'CA-04 : statut final awa
 
 -- CA-05 : parcours parent et tâche système.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.task_instances set status = 'validated', validated_at = now(), validated_by_user_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'a5000000-0000-4000-8000-000000000007'$$, 'CA-05 : le parent valide');
 select lives_ok($$update public.task_instances set status = 'rejected' where id = 'a5000000-0000-4000-8000-000000000007'$$, 'CA-05 : le parent rejette');
@@ -216,7 +219,7 @@ reset role;
 update public.child_stats set current_points = 100, wallet_balance = 5, total_points_earned = 0, daily_penalties = 0
   where child_id = '00000000-0000-4000-8000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$update public.task_instances set status = 'not_done', completed_at = now() where id = 'a5000000-0000-4000-8000-000000000010'$$,
   '42501', 'task_status_transition_forbidden', 'CA-11 : pending → not_done refusé à l''enfant');
 reset role;
@@ -224,7 +227,7 @@ select is(pg_temp.statut('10'), 'pending', 'CA-11 : statut inchangé');
 select is(pg_temp.nb_penalites(), 0, 'CA-11 : aucune pénalité créée');
 select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-11 : points et tirelire inchangés');
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok(
   $$insert into public.penalties_log (family_id, child_id, logged_by_parent_id, points_amount, wallet_amount, custom_title)
     values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c1', 1, 0.1, 'Directe')$$,
@@ -249,7 +252,7 @@ select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-13 : points et tirelire incha
 ---------------------------------------------------------------------------------------------------------------
 -- Demandes de récompense.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 -- CA-06
 select throws_ok($$insert into public.reward_redemptions (reward_id, child_id, status)
   values ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1', 'approved')$$,
@@ -270,11 +273,11 @@ select is(pg_temp.stats_a(), '(100,5.00,0,0)', 'CA-06 : points inchangés');
 
 -- CA-07 : demande légitime puis approbation parentale (débit de 80 points).
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$insert into public.reward_redemptions (id, reward_id, child_id)
   values ('c0000000-0000-4000-8000-0000000000c9', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$,
   'CA-07 : demande requested (défaut) acceptée');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$update public.reward_redemptions set status = 'approved', approved_by_parent_id = '00000000-0000-4000-8000-0000000000a1'
   where id = 'c0000000-0000-4000-8000-0000000000c9'$$, 'CA-07 : le parent approuve');
 reset role;
@@ -283,13 +286,13 @@ select is(pg_temp.stats_a(), '(20,5.00,0,0)', 'CA-07 : 80 points débités à l'
 ---------------------------------------------------------------------------------------------------------------
 -- CA-08 : isolation inter-foyers (parent B et enfant B vers le foyer A).
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set status = 'validated' where id = 'a5000000-0000-4000-8000-000000000003'$$),
   0, 'CA-08 : le parent B ne modifie aucune tâche du foyer A');
 select is(pg_temp.try_exec($$insert into public.reward_redemptions (reward_id, child_id) values
   ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1')$$),
   -1, 'CA-08 : le parent B ne demande pas la récompense du foyer A');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-000000000003'$$),
   0, 'CA-08 : l''enfant B ne modifie aucune tâche du foyer A');
 select is(pg_temp.try_exec($$insert into public.reward_redemptions (reward_id, child_id) values

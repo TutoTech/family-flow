@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileSwitch } from "@/hooks/useProfileSwitch";
 import { useFamilyMembers, FamilyMember } from "@/hooks/useFamilyMembers";
+import { isServerFunctionMissing } from "@/lib/serverUpdate";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
@@ -45,7 +46,7 @@ export default function AccountSwitcher() {
   const { t } = useTranslation();
   const { user, profile, role } = useAuth();
   const { activeProfile, isImpersonating, isSwitching, switchTo, switchBack } = useProfileSwitch();
-  const { data: allMembers = [] } = useFamilyMembers();
+  const { data: allMembers = [], error: membersError } = useFamilyMembers();
   const [pinTarget, setPinTarget] = useState<PinTarget | null>(null);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -179,6 +180,34 @@ export default function AccountSwitcher() {
       </DialogContent>
     </Dialog>
   );
+
+  // Base pas encore à jour (déploiement en cours) : aucun changement de profil, un message l'explique.
+  if (profile?.family_id && !isImpersonating && isServerFunctionMissing(membersError)) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="gap-2 px-2">
+            <MemberAvatar
+              avatarUrl={activeProfile?.avatarUrl ?? null}
+              name={activeProfile?.name ?? "?"}
+              className="h-6 w-6"
+              textClass="text-xs"
+            />
+            <span className="sr-only text-sm font-medium sm:not-sr-only">{activeProfile?.name}</span>
+            <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel className="flex items-center gap-2">
+            <Users className="h-4 w-4" aria-hidden="true" />
+            {t("accountSwitcher.title")}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">{t("common.serverUpdating")}</p>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   // Pas de sélecteur si pas de famille ou un seul membre
   if (!profile?.family_id || members.length <= 1) {

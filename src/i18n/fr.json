@@ -33,7 +33,8 @@
     "moveDown": "Descendre « {{title}} »",
     "actionsFor": "Actions pour « {{title}} »",
     "retry": "Réessayer",
-    "close": "Fermer"
+    "close": "Fermer",
+    "serverUpdating": "Une mise à jour du serveur est en cours. Réessayez dans quelques minutes."
   },
   "nav": {
     "features": "Fonctionnalités",

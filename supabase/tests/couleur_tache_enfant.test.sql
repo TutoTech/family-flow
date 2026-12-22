@@ -13,11 +13,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child'), ('e1', 'child')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 
 -- Modèles créés avant le rattachement des membres : les modèles d'exemple ne sont alors pas ajoutés au foyer.
 insert into public.task_templates (id, family_id, assigned_to_user_id, title, due_time, points_reward, requires_photo,
@@ -49,7 +52,7 @@ create temp table etat_initial as select
 
 -- CA-01 : l'enfant c1 change la couleur d'une tâche de son foyer.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}';
 select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-red-100 dark:bg-red-900/40')$$,
   'CA-01 : l''enfant du foyer change la couleur de sa tâche sans erreur');
 reset role;
@@ -58,7 +61,7 @@ select is(pg_temp.couleur('70000000-0000-4000-8000-000000000081'), 'bg-red-100 d
 
 -- CA-02 : le parent a1 (session gardée pendant l'incarnation de l'enfant) change la couleur.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}';
 select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-green-100 dark:bg-green-900/40')$$,
   'CA-02 : le parent du foyer change la couleur sans erreur');
 reset role;
@@ -67,7 +70,7 @@ select is(pg_temp.couleur('70000000-0000-4000-8000-000000000081'), 'bg-green-100
 
 -- CA-03 : chaîne vide puis NULL rétablissent la couleur par défaut (NULL stocké).
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}';
 select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', '')$$,
   'CA-03 : chaîne vide acceptée');
 reset role;
@@ -75,7 +78,7 @@ select ok(pg_temp.couleur('70000000-0000-4000-8000-000000000081') is null, 'CA-0
 update public.task_templates set child_bg_color = 'bg-pink-100 dark:bg-pink-900/40'
   where id = '70000000-0000-4000-8000-000000000081';
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}';
 select lives_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', null)$$,
   'CA-03 : NULL accepté');
 reset role;
@@ -93,7 +96,7 @@ create function pg_temp.essai_couleur(_n int) returns setof text language plpgsq
 declare _v text := (select valeur from couleurs_interface where n = _n);
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
   return next lives_ok(format('select public.update_child_task_color(%L, %L)', '70000000-0000-4000-8000-000000000081', _v),
     format('CA-04 : couleur %s acceptée', _v));
   reset role;
@@ -107,7 +110,7 @@ update public.task_templates set child_bg_color = 'bg-red-100 dark:bg-red-900/40
 
 -- CA-05 : l'enfant d1 du foyer B est refusé.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated","session_id":"s-test"}';
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-blue-100 dark:bg-blue-900/40')$$,
   '42501', 'forbidden', 'CA-05 : enfant d''un autre foyer refusé');
 reset role;
@@ -116,7 +119,7 @@ select is(pg_temp.couleur('70000000-0000-4000-8000-000000000081'), 'bg-red-100 d
 
 -- CA-06 : le parent b1 du foyer B est refusé.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}';
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-blue-100 dark:bg-blue-900/40')$$,
   '42501', 'forbidden', 'CA-06 : parent d''un autre foyer refusé');
 reset role;
@@ -125,7 +128,7 @@ select is(pg_temp.couleur('70000000-0000-4000-8000-000000000081'), 'bg-red-100 d
 
 -- CA-07 : couleurs hors liste refusées.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}';
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', '#ffffff')$$,
   '22023', 'invalid_color', 'CA-07 : valeur hexadécimale refusée');
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-red-100 dark:bg-red-900/40 hidden')$$,
@@ -136,14 +139,14 @@ select is(pg_temp.couleur('70000000-0000-4000-8000-000000000081'), 'bg-red-100 d
 
 -- CA-08 : modèle inexistant → même refus qu'un autre foyer.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}';
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000099', 'bg-red-100 dark:bg-red-900/40')$$,
   '42501', 'forbidden', 'CA-08 : modèle inexistant refusé comme un autre foyer');
 reset role;
 
 -- CA-09 : utilisateur sans foyer refusé.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated","session_id":"s-test"}';
 select throws_ok($$select public.update_child_task_color('70000000-0000-4000-8000-000000000081', 'bg-blue-100 dark:bg-blue-900/40')$$,
   '42501', 'forbidden', 'CA-09 : utilisateur sans foyer refusé');
 reset role;

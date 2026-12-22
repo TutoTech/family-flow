@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   // Rôle du profil affiché pendant l'impersonation (un autre parent, ou un enfant en mode enfant).
   impersonatedRole: "parent" as "parent" | "child",
   pinHash: null as string | null,
+  pinRpcError: null as { code: string; message: string } | null,
   getSession: vi.fn(),
   signOut: vi.fn(),
   toastSuccess: vi.fn(),
@@ -27,7 +28,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: mocks.getSession, signOut: mocks.signOut },
-    rpc: async (fn: string) => (fn === "has_parent_pin" ? { data: mocks.pinHash !== null, error: null } : { data: null, error: null }),
+    rpc: async (fn: string) => (fn === "has_parent_pin"
+      ? (mocks.pinRpcError ? { data: null, error: mocks.pinRpcError } : { data: mocks.pinHash !== null, error: null })
+      : { data: null, error: null }),
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
@@ -128,6 +131,7 @@ beforeEach(() => {
   mocks.isImpersonating = false;
   mocks.impersonatedRole = "parent";
   mocks.pinHash = null;
+  mocks.pinRpcError = null;
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   document.elementFromPoint = () => null;
@@ -438,6 +442,14 @@ describe("FamilySettings : export des données du foyer", () => {
     expect(screen.queryByRole("button", { name: fr.settings.exportDataButton })).not.toBeInTheDocument();
     expect(screen.queryByText(fr.settings.exportDataTitle)).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("pin_mise_a_jour_serveur_en_cours : message clair au lieu d'inviter à définir un PIN", async () => {
+    // Interface déjà déployée, base pas encore migrée : has_parent_pin n'existe pas encore (PostgREST PGRST202).
+    mocks.pinRpcError = { code: "PGRST202", message: "Could not find the function public.has_parent_pin without parameters" };
+    await afficher("fr");
+    expect(await screen.findByText(fr.common.serverUpdating)).toBeInTheDocument();
+    expect(screen.queryByText(fr.accountSwitcher.pinSetupRequired)).not.toBeInTheDocument();
   });
 
   it("parametres_redirigent_en_mode_enfant : aucune section ni requête, retour au tableau de bord", async () => {

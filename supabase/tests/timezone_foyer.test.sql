@@ -16,11 +16,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -68,11 +71,11 @@ select ok(not has_function_privilege('anon', 'public.calculate_child_streak(uuid
 
 -- CA-03 : un enfant du foyer A et un parent du foyer B ne modifient pas le fuseau du foyer A ; un parent de A le peut.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set timezone = 'America/New_York' where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
   'ca03_isolation_rls_timezone : tentative de l''enfant de A sans erreur (0 ligne visible)');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set timezone = 'America/New_York' where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
   'ca03_isolation_rls_timezone : tentative du parent de B sans erreur (0 ligne visible)');
@@ -91,7 +94,7 @@ select is((select timezone from public.family_settings where family_id = 'a00000
   'Europe/Paris', 'ca03_isolation_rls_timezone : fuseau de A inchangé après la tentative anonyme');
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok(
   $$update public.family_settings set timezone = 'America/New_York' where family_id = 'a0000000-0000-4000-8000-00000000000a'$$,
   'ca03_isolation_rls_timezone : le parent de A modifie le fuseau de son foyer');

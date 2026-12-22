@@ -29,6 +29,7 @@ import { getErrorMessage } from "@/lib/utils";
 import { classifyDeleteAccountError, type DeleteAccountErrorKind } from "@/lib/deleteAccountError";
 import { classifyExportFamilyError, type ExportFamilyErrorKind } from "@/lib/exportFamilyError";
 import { DEFAULT_TIMEZONE, getSupportedTimezones } from "@/lib/timezone";
+import { isServerFunctionMissing } from "@/lib/serverUpdate";
 
 interface FamilySettings {
   points_to_money_rate: number;
@@ -60,6 +61,8 @@ export default function FamilySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasPin, setHasPin] = useState(false);
+  // has_parent_pin absente : la base n'est pas encore à jour (déploiement en cours).
+  const [pinCheckPending, setPinCheckPending] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -138,7 +141,8 @@ export default function FamilySettingsPage() {
   useEffect(() => {
     if (!user?.id) return;
     // Seule la présence du PIN est lisible, jamais son hash.
-    supabase.rpc("has_parent_pin").then(({ data }) => {
+    supabase.rpc("has_parent_pin").then(({ data, error }) => {
+      setPinCheckPending(isServerFunctionMissing(error));
       setHasPin(data === true);
     });
   }, [user?.id]);
@@ -668,18 +672,24 @@ export default function FamilySettingsPage() {
             <CardDescription>{t("settings.pinDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {!hasPin && (
+            {pinCheckPending ? (
+              <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+                {t("common.serverUpdating")}
+              </p>
+            ) : !hasPin && (
               <p className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
                 {t("accountSwitcher.pinSetupRequired")}
               </p>
             )}
-            <SetPinDialog
-              hasExistingPin={hasPin}
-              onPinSet={() => {
-                setHasPin(true);
-                queryClient.invalidateQueries({ queryKey: ["family-members"] });
-              }}
-            />
+            {!pinCheckPending && (
+              <SetPinDialog
+                hasExistingPin={hasPin}
+                onPinSet={() => {
+                  setHasPin(true);
+                  queryClient.invalidateQueries({ queryKey: ["family-members"] });
+                }}
+              />
+            )}
           </CardContent>
         </Card>
 

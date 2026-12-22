@@ -3,7 +3,7 @@
 -- Foyers A (…0a) et B (…0b), au plan « family ». PA (…a1) et PA2 (…a2) parents de A, CA (…c1) et CA2 (…c2) enfants
 -- de A ; PB (…b1) parent de B, CB (…d1) enfant de B ; E1 (…e1) et E2 (…e2) enfants inscrits, sans foyer.
 begin;
-select plan(205);
+select plan(233);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -76,6 +76,19 @@ end $f$;
 create function pg_temp.pin_row(_u text) returns private.parent_pins language sql security definer as $f$
   select * from private.parent_pins where user_id = ('00000000-0000-4000-8000-0000000000' || _u)::uuid
 $f$;
+-- Preuve PIN d'une session, posée ou relue en postgres (âge facultatif).
+create function pg_temp.preuve(_u text, _s text, _age interval default interval '0') returns void language sql security definer as $f$
+  insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+  values (('00000000-0000-4000-8000-0000000000' || _u)::uuid, _s, now() - _age)
+  on conflict (user_id, session_id) do update set verified_at = excluded.verified_at
+$f$;
+create function pg_temp.sans_preuve(_u text) returns void language sql security definer as $f$
+  delete from private.parent_pin_proofs where user_id = ('00000000-0000-4000-8000-0000000000' || _u)::uuid
+$f$;
+create function pg_temp.preuve_le(_u text, _s text) returns timestamptz language sql security definer as $f$
+  select verified_at from private.parent_pin_proofs
+  where user_id = ('00000000-0000-4000-8000-0000000000' || _u)::uuid and session_id = _s
+$f$;
 create function pg_temp.statut(_k text) returns text language sql security definer as $f$
   select status::text from public.task_instances where id = ('a5000000-0000-4000-8000-000000000' || _k)::uuid
 $f$;
@@ -135,17 +148,17 @@ reset role;
 -- test_verify_pin_valide_bcrypt (CA-03), test_verify_pin_invalide (CA-20), test_lockout_after_5_failures (CA-05)
 -- ---------------------------------------------------------------------------------------------------------------
 select ok((pg_temp.pin_row('a1')).pin_hash like '$2%', 'test_verify_pin_valide_bcrypt (CA-03) : hash stocké en bcrypt');
-update private.parent_pins set last_verified_at = now() - interval '1 hour' where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.preuve('a1', 's0', interval '1 hour');
 set local role authenticated; select pg_temp.jwt('a1', 's0');
 select is((select row(valid, locked_until, remaining_attempts)::text from public.verify_parent_pin('1234')), row(true, null::timestamptz, 5)::text,
   'test_verify_pin_valide_bcrypt (CA-03) : bon PIN → (true, NULL, 5)');
-select is((pg_temp.pin_row('a1')).last_verified_at, now(), 'test_verify_pin_valide_bcrypt (CA-03) : last_verified_at mis à jour');
+select is(pg_temp.preuve_le('a1', 's0'), now(), 'test_verify_pin_valide_bcrypt (CA-03) : preuve de la session mise à jour');
 reset role;
-update private.parent_pins set last_verified_at = now() - interval '1 hour' where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.preuve('a1', 's0', interval '1 hour');
 set local role authenticated; select pg_temp.jwt('a1', 's0');
 select is((select row(valid, locked_until, remaining_attempts)::text from public.verify_parent_pin('0000')), row(false, null::timestamptz, 4)::text,
   'test_verify_pin_invalide (CA-20) : mauvais PIN → (false, NULL, 4)');
-select is((pg_temp.pin_row('a1')).last_verified_at, now() - interval '1 hour', 'test_verify_pin_invalide (CA-20) : last_verified_at inchangé');
+select is(pg_temp.preuve_le('a1', 's0'), now() - interval '1 hour', 'test_verify_pin_invalide (CA-20) : preuve de la session inchangée');
 select is((select remaining_attempts from public.verify_parent_pin('9999')), 3, 'test_lockout_after_5_failures (CA-05) : 2e échec');
 select is((select remaining_attempts from public.verify_parent_pin('9999')), 2, 'test_lockout_after_5_failures (CA-05) : 3e échec');
 select is((select remaining_attempts from public.verify_parent_pin('9999')), 1, 'test_lockout_after_5_failures (CA-05) : 4e échec');
@@ -182,7 +195,7 @@ set local role authenticated; select pg_temp.jwt('a1', 's0');
 select is(public.set_parent_pin('1234', '5678'), 'ok', 'test_set_parent_pin_valide (CA-06) : changement avec l''ancien PIN exact');
 select ok((pg_temp.pin_row('a1')).pin_hash like '$2%' and (pg_temp.pin_row('a1')).pin_hash <> (select h from hash_avant),
   'test_set_parent_pin_valide (CA-06) : nouveau hash bcrypt');
-select is((pg_temp.pin_row('a1')).last_verified_at, now(), 'test_set_parent_pin_valide (CA-06) : last_verified_at mis à jour');
+select is(pg_temp.preuve_le('a1', 's0'), now(), 'test_set_parent_pin_valide (CA-06) : preuve de la session mise à jour');
 select is((select valid from public.verify_parent_pin('5678')), true, 'test_set_parent_pin_valide (CA-06) : le nouveau PIN est accepté');
 reset role;
 update hash_avant set h = (pg_temp.pin_row('a1')).pin_hash;
@@ -231,8 +244,8 @@ reset role;
 -- ---------------------------------------------------------------------------------------------------------------
 -- test_preuve_pin_5_minutes (CA-12) et test_revoke_pin_proof (CA-13)
 -- ---------------------------------------------------------------------------------------------------------------
-update private.parent_pins set last_verified_at = now() - interval '6 minutes', failed_attempts = 0
-  where user_id = '00000000-0000-4000-8000-0000000000a1';
+update private.parent_pins set failed_attempts = 0 where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.preuve('a1', 's0', interval '6 minutes');
 set local role authenticated; select pg_temp.jwt('a1', 's0');
 select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_5_minutes (CA-12) : preuve de 6 minutes expirée');
 select throws_ok($$insert into public.task_templates (family_id, assigned_to_user_id, title, due_time, created_by_user_id)
@@ -293,7 +306,7 @@ select is(pg_temp.try_exec($$delete from public.savings_goals where id = '900000
 select lives_ok($$insert into public.reward_redemptions (reward_id, child_id) values ('f0000000-0000-4000-8000-0000000000fa', '00000000-0000-4000-8000-0000000000c1')$$,
   'test_savings_goals_et_redemptions_pin (CA-16) : l''enfant demande une récompense');
 reset role;
-update private.parent_pins set last_verified_at = now() where user_id = '00000000-0000-4000-8000-0000000000b1';
+select pg_temp.preuve('b1', 'sb');
 set local role authenticated; select pg_temp.jwt('b1', 'sb');
 select throws_ok($$insert into public.savings_goals (child_id, family_id, title, target_amount) values ('00000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-00000000000a', 'Autre foyer', 5)$$,
   '42501', null, 'test_savings_goals_et_redemptions_pin (CA-16) : parent d''un autre foyer, création refusée');
@@ -307,7 +320,7 @@ select is(pg_temp.titre_objectif('c1'), 'Objectif CA', 'test_savings_goals_et_re
 -- ---------------------------------------------------------------------------------------------------------------
 -- test_inscription_enfant_sans_pin_parent (CA-25)
 -- ---------------------------------------------------------------------------------------------------------------
-update private.parent_pins set last_verified_at = null where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sans_preuve('a1');
 set local role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select lives_ok($$select public.attach_child_to_family('00000000-0000-4000-8000-0000000000e1', 'a0000000-0000-4000-8000-00000000000a')$$,
   'test_inscription_enfant_sans_pin_parent (CA-25) : rattachement par service_role sans preuve parentale');
@@ -335,7 +348,7 @@ select pg_temp.jwt('c1');
 select lives_ok($$insert into public.child_badges (child_id, badge_key) values ('00000000-0000-4000-8000-0000000000c1', 'cle_test_26_4')$$,
   'test_child_badges_pin_et_triggers (CA-26) : (4) l''enfant insère son propre badge');
 reset role;
-update private.parent_pins set last_verified_at = null where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sans_preuve('a1');
 update public.child_stats set total_points_earned = 95 where child_id = '00000000-0000-4000-8000-0000000000c2';
 update public.task_instances set status = 'validated', validated_at = now() where id = 'a5000000-0000-4000-8000-000000000c22';
 select is((select count(*) from public.child_badges where child_id = '00000000-0000-4000-8000-0000000000c2' and badge_key = 'points_100'), 1::bigint,
@@ -382,6 +395,12 @@ select ok(not has_function_privilege('anon', 'public.activate_child_mode(uuid)',
 select ok(not has_table_privilege('authenticated', 'private.child_mode_sessions', 'select')
   and not has_table_privilege('anon', 'private.child_mode_sessions', 'select'),
   'test_mode_enfant_activation_session_foyer (CA-27) : table de contexte inaccessible directement');
+select ok(not has_table_privilege('authenticated', 'private.parent_pin_proofs', 'select')
+  and not has_table_privilege('authenticated', 'private.parent_pin_proofs', 'insert')
+  and not has_table_privilege('anon', 'private.parent_pin_proofs', 'select')
+  and not has_table_privilege('authenticated', 'private.pin_legacy_compat', 'update')
+  and not has_table_privilege('anon', 'private.pin_legacy_compat', 'select'),
+  'test_preuve_pin_liee_a_la_session : tables des preuves et de compatibilité inaccessibles directement');
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- test_mode_enfant_transitions_taches (CA-29), test_mode_enfant_refuse_validation (CA-30),
@@ -438,8 +457,11 @@ select throws_ok($$insert into public.savings_goals (child_id, family_id, title,
   '42501', null, 'test_mode_enfant_creation_objectif (CA-33) : objectif d''un autre enfant refusé');
 select is(pg_temp.try_exec($$update public.savings_goals set title = 'CA modifié' where id = '90000000-0000-4000-8000-0000000000c1'$$), 1,
   'test_mode_enfant_modification_objectif (CA-34) : objectif de l''enfant actif modifié');
-select throws_ok($$update public.savings_goals set title = 'CA2 modifié' where id = '90000000-0000-4000-8000-0000000000c2'$$, '42501', null,
-  'test_mode_enfant_modification_objectif (CA-34) : objectif d''un autre enfant refusé');
+-- L'objectif d'un autre enfant n'est pas modifiable en mode enfant : filtré par la RLS (0 ligne), comme CA-35.
+select is(pg_temp.try_exec($$update public.savings_goals set title = 'CA2 modifié' where id = '90000000-0000-4000-8000-0000000000c2'$$), 0,
+  'test_mode_enfant_modification_objectif (CA-34) : objectif d''un autre enfant sans effet (filtré par la RLS)');
+select is(pg_temp.try_exec($$update public.savings_goals set child_id = '00000000-0000-4000-8000-0000000000c1' where id = '90000000-0000-4000-8000-0000000000c2'$$), 0,
+  'test_mode_enfant_modification_objectif (CA-34) : l''objectif d''un autre enfant ne peut pas être repris par l''enfant actif');
 select is(pg_temp.try_exec($$delete from public.savings_goals where id = '90000000-0000-4000-8000-0000000000a3'$$), 1,
   'test_mode_enfant_suppression_objectif (CA-35) : objectif de l''enfant actif supprimé');
 select is(pg_temp.try_exec($$delete from public.savings_goals where id = '90000000-0000-4000-8000-0000000000c2'$$), 0,
@@ -559,7 +581,7 @@ select is((select count(distinct assigned_to_user_id) from public.task_instances
 select is(pg_temp.try_exec($$update public.task_templates set title = 'Parent' where id = '70000000-0000-4000-8000-000000000071'$$), 1,
   'test_pin_valide_revoque_mode_enfant (CA-41) : opération parentale acceptée avec la preuve fraîche');
 reset role;
-update private.parent_pins set last_verified_at = now() - interval '6 minutes' where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.preuve('a1', 's1', interval '6 minutes');
 set local role authenticated; select pg_temp.jwt('a1', 's1');
 select throws_ok($$insert into public.savings_goals (child_id, family_id, title, target_amount) values ('00000000-0000-4000-8000-0000000000c2', 'a0000000-0000-4000-8000-00000000000a', 'Hors contexte', 5)$$,
   '42501', null, 'test_pin_valide_revoque_mode_enfant (CA-41) : l''écriture enfant échoue faute de contexte');
@@ -594,8 +616,8 @@ reset role;
 -- test_rpc_pas_fait_preuve_pin et test_rpc_couleur_preuve_pin (CA-12, CA-39) : RPC d'écriture ouvertes aux parents
 -- ---------------------------------------------------------------------------------------------------------------
 delete from private.child_mode_sessions where parent_user_id = '00000000-0000-4000-8000-0000000000a1';
-update private.parent_pins set last_verified_at = now() - interval '6 minutes', failed_attempts = 0, locked_until = null
-  where user_id = '00000000-0000-4000-8000-0000000000a1';
+update private.parent_pins set failed_attempts = 0, locked_until = null where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sans_preuve('a1');
 -- Instances de demain, en attente, réservées à ces tests.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status) values
   ('a5000000-0000-4000-8000-000000000c1a', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
@@ -611,7 +633,7 @@ reset role;
 -- Mode enfant CA dans la session s9, puis preuve fraîche : elle ne compte pas pendant le mode enfant.
 insert into private.child_mode_sessions (parent_user_id, session_id, child_user_id)
   values ('00000000-0000-4000-8000-0000000000a1', 's9', '00000000-0000-4000-8000-0000000000c1');
-update private.parent_pins set last_verified_at = now() where user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.preuve('a1', 's9');
 set local role authenticated; select pg_temp.jwt('a1', 's9');
 select throws_ok($$select public.marquer_tache_non_faite('a5000000-0000-4000-8000-000000000c1a')$$, '42501', 'pin_proof_required',
   'test_rpc_pas_fait_preuve_pin (CA-39) : « Pas fait » refusé en mode enfant, même avec une preuve récente');
@@ -636,6 +658,74 @@ select is((select count(*) from public.penalties_log where task_instance_id = 'a
   'test_rpc_pas_fait_preuve_pin (CA-12) : une pénalité enregistrée');
 select is((select child_bg_color from public.task_templates where id = '70000000-0000-4000-8000-000000000071'),
   'bg-pink-100 dark:bg-pink-900/40', 'test_rpc_couleur_preuve_pin (CA-12) : couleur du parent enregistrée');
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- test_preuve_pin_liee_a_la_session (CA-12, CA-39) : la preuve PIN ne vaut que pour la session qui l'a obtenue (P).
+-- Une autre session du même parent (T) n'en a pas, quel que soit l'état de son mode enfant (fermé par
+-- revoke_child_mode, expiré), ni une session sans ligne ou sans session_id.
+-- ---------------------------------------------------------------------------------------------------------------
+delete from private.child_mode_sessions where parent_user_id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sans_preuve('a1');
+insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status) values
+  ('a5000000-0000-4000-8000-000000000c1b', '70000000-0000-4000-8000-000000000074', 'a0000000-0000-4000-8000-00000000000a',
+   '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date + 1, now() + interval '2 days', 'awaiting_validation');
+-- Les trois écritures parentales attendues refusées sur T.
+create function pg_temp.ecritures_refusees(_cas text) returns setof text language plpgsql as $f$
+begin
+  return next throws_ok($$update public.task_instances set status = 'validated', validated_by_user_id = '00000000-0000-4000-8000-0000000000a1', validated_at = now()
+    where id = 'a5000000-0000-4000-8000-000000000c1b'$$, '42501', null, 'test_preuve_pin_liee_a_la_session : validation refusée (' || _cas || ')');
+  return next throws_ok($$insert into public.manual_adjustments (family_id, child_id, parent_id, type, points_amount, reason)
+    values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 'add_points', 500, 'test')$$,
+    '42501', null, 'test_preuve_pin_liee_a_la_session : ajustement manuel refusé (' || _cas || ')');
+  return next throws_ok($$insert into public.rewards (family_id, title, cost_points) values ('a0000000-0000-4000-8000-00000000000a', 'Session', 1)$$,
+    '42501', null, 'test_preuve_pin_liee_a_la_session : récompense refusée (' || _cas || ')');
+end $f$;
+
+-- T passe en mode enfant, P saisit le PIN : l'activation sur T ne touche pas la preuve de P.
+set local role authenticated; select pg_temp.jwt('a1', 'sp');
+select is((select valid from public.verify_parent_pin('1234')), true, 'test_preuve_pin_liee_a_la_session : P saisit le PIN');
+select pg_temp.jwt('a1', 'st');
+select lives_ok($$select public.activate_child_mode('00000000-0000-4000-8000-0000000000c1')$$, 'test_preuve_pin_liee_a_la_session : T passe en mode enfant');
+select pg_temp.jwt('a1', 'sp');
+select is(public.has_recent_parent_pin(), true, 'test_preuve_pin_liee_a_la_session : l''activation sur T ne retire pas la preuve de P');
+
+-- Cas 1 : mode enfant de T fermé par revoke_child_mode.
+select pg_temp.jwt('a1', 'st');
+select lives_ok($$select public.revoke_child_mode()$$, 'test_preuve_pin_liee_a_la_session : T appelle revoke_child_mode');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : T sans preuve après revoke_child_mode');
+select * from pg_temp.ecritures_refusees('après revoke_child_mode');
+select pg_temp.jwt('a1', 'sp');
+select is(public.has_recent_parent_pin(), true, 'test_preuve_pin_liee_a_la_session : P garde sa preuve (après revoke_child_mode)');
+
+-- Cas 2 : le contexte enfant de T expire (12 h).
+select pg_temp.jwt('a1', 'st');
+select lives_ok($$select public.activate_child_mode('00000000-0000-4000-8000-0000000000c1')$$, 'test_preuve_pin_liee_a_la_session : T repasse en mode enfant');
+reset role;
+update private.child_mode_sessions set expires_at = now() - interval '1 second'
+  where parent_user_id = '00000000-0000-4000-8000-0000000000a1' and session_id = 'st';
+set local role authenticated; select pg_temp.jwt('a1', 'st');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : T sans preuve après expiration du contexte');
+select * from pg_temp.ecritures_refusees('après expiration');
+select pg_temp.jwt('a1', 'sp');
+select is(public.has_recent_parent_pin(), true, 'test_preuve_pin_liee_a_la_session : P garde sa preuve (après expiration)');
+
+-- Cas 3 : session sans ligne de preuve, puis jeton sans session_id.
+select pg_temp.jwt('a1', 'sx');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : session sans ligne, aucune preuve');
+select * from pg_temp.ecritures_refusees('session sans ligne');
+select pg_temp.jwt('a1');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : jeton sans session_id, aucune preuve');
+select is((select valid from public.verify_parent_pin('1234')), true, 'test_preuve_pin_liee_a_la_session : PIN juste sans session_id');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : sans session_id, le PIN juste ne donne aucune preuve');
+reset role;
+select is((select count(*) from private.parent_pin_proofs where user_id = '00000000-0000-4000-8000-0000000000a1'), 1::bigint,
+  'test_preuve_pin_liee_a_la_session : une seule preuve en base, celle de P');
+-- Révoquer sur P ne touche que P.
+set local role authenticated; select pg_temp.jwt('a1', 'sp');
+select lives_ok($$select public.revoke_parent_pin_proof()$$, 'test_preuve_pin_liee_a_la_session : P révoque sa preuve');
+select is(public.has_recent_parent_pin(), false, 'test_preuve_pin_liee_a_la_session : P sans preuve après révocation');
+reset role;
+select is(pg_temp.statut('c1b'), 'awaiting_validation', 'test_preuve_pin_liee_a_la_session : la tâche n''a pas été validée');
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- test_anon_zero_ligne_et_zero_execute (CA-46)

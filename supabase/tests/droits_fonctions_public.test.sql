@@ -13,11 +13,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = '00000000-0000-4000-8000-0000000000b1';
@@ -53,7 +56,7 @@ grant select on etat_initial to anon, authenticated, service_role;
 select is((select a from etat_initial), 'false/1', 'préparation : foyer A hors vacances, un modèle actif désactivable');
 
 -- CA-12 : un enfant du foyer A ne bascule pas le mode vacances de son foyer.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.activate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, '42501', 'forbidden',
   'CA-12 : activate_vacation_mode refusé à un enfant du foyer');
 select throws_ok($$select public.deactivate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, '42501', 'forbidden',
@@ -62,7 +65,7 @@ reset role;
 select is(pg_temp.etat('a0000000-0000-4000-8000-00000000000a'), (select a from etat_initial), 'CA-12 : foyer A inchangé');
 
 -- CA-13 : un parent du foyer B ne touche pas au foyer A.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.activate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, '42501', 'forbidden',
   'CA-13 : activate_vacation_mode refusé à un parent d''un autre foyer');
 select throws_ok($$select public.deactivate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, '42501', 'forbidden',
@@ -80,18 +83,18 @@ reset role;
 select is(pg_temp.etat('a0000000-0000-4000-8000-00000000000a'), (select a from etat_initial), 'CA-14 : foyer A inchangé');
 
 -- CA-02 : cas nominal, le parent du foyer A active puis désactive le mode vacances de son foyer.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$select public.activate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, 'CA-02 : le parent active le mode vacances');
 reset role;
 select is(pg_temp.etat('a0000000-0000-4000-8000-00000000000a'), 'true/0', 'CA-02 : vacances activées, modèle désactivé');
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$select public.deactivate_vacation_mode('a0000000-0000-4000-8000-00000000000a')$$, 'CA-02 : le parent désactive le mode vacances');
 reset role;
 select is(pg_temp.etat('a0000000-0000-4000-8000-00000000000a'), (select a from etat_initial), 'CA-02 : vacances désactivées, modèle réactivé');
 select is(pg_temp.etat('b0000000-0000-4000-8000-00000000000b'), (select b from etat_initial), 'CA-02 : foyer B intact');
 
 -- CA-08 / CA-09 / CA-10 : refus des fonctions de maintenance pour un utilisateur connecté.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.update_all_streaks()$$, '42501', null, 'CA-08 : update_all_streaks refusé pour authenticated');
 select throws_ok($$select public.auto_validate_pending_tasks()$$, '42501', null, 'CA-09 : auto_validate_pending_tasks refusé pour authenticated');
 select throws_ok($$select public.calculate_child_streak('00000000-0000-4000-8000-0000000000c1')$$, '42501', null,
@@ -107,7 +110,7 @@ select throws_ok($$select public.calculate_child_streak('00000000-0000-4000-8000
 reset role;
 
 -- CA-15 : un parent du foyer B ne génère pas les tâches du foyer A.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","session_id":"s-test"}', true);
 select throws_ok($$select public.generate_daily_task_instances('a0000000-0000-4000-8000-00000000000a')$$, '42501', 'forbidden',
   'CA-15 : génération refusée à un utilisateur d''un autre foyer');
 reset role;
@@ -124,9 +127,9 @@ select is((select count(*) from public.task_instances where task_template_id = '
 
 -- CA-03 : cas nominaux, parent de A, enfant de A et service_role. Le modèle est quotidien ; le premier appel crée
 -- l'instance du jour, les suivants sont idempotents.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$select public.generate_daily_task_instances('a0000000-0000-4000-8000-00000000000a')$$, 'CA-03 : le parent du foyer génère les instances');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","session_id":"s-test"}', true);
 select lives_ok($$select public.generate_daily_task_instances('a0000000-0000-4000-8000-00000000000a')$$, 'CA-03 : l''enfant du foyer génère les instances');
 reset role;
 set local role service_role;

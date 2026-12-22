@@ -13,11 +13,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', k, 'role', r)
 from (values ('a1', 'parent'), ('c1', 'child'), ('b1', 'parent'), ('d1', 'child')) u(k, r);
--- Preuve PIN récente (< 5 min) des parents de fixture : leurs écritures parentales restent autorisées
--- (la preuve elle-même est testée dans pin_parental.test.sql).
-insert into private.parent_pins (user_id, pin_hash, last_verified_at)
-select ur.user_id, 'fixture', now() from public.user_roles ur where ur.role = 'parent'
-on conflict (user_id) do update set last_verified_at = now();
+-- Preuve PIN récente (< 5 min) des parents de fixture pour la session « s-test », celle que portent les claims JWT
+-- de ce fichier : leurs écritures parentales restent autorisées (la preuve est testée dans pin_parental.test.sql).
+insert into private.parent_pins (user_id, pin_hash)
+select ur.user_id, 'fixture' from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id) do nothing;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+select ur.user_id, 's-test', now() from public.user_roles ur where ur.role = 'parent'
+on conflict (user_id, session_id) do update set verified_at = now();
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a' where user_id in
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id in
@@ -81,7 +84,7 @@ select isnt((select pg_get_expr(polwithcheck, polrelid) from pg_policy
   null, 'CA-15 : la politique UPDATE de reward_redemptions a un WITH CHECK');
 
 -- Parent A : écritures visant un enfant ou un objet d'un autre foyer.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select throws_ok($$insert into public.manual_adjustments (family_id, child_id, parent_id, type, points_amount, reason)
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000a1', 'add_points', 500, 'test')$$,
   '42501', null, 'CA-01 : ajustement vers l''enfant d''un autre foyer refusé');
@@ -122,7 +125,7 @@ insert into public.reward_redemptions (id, reward_id, child_id) values
   ('c1000000-0000-4000-8000-0000000000c1', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1'),
   ('c2000000-0000-4000-8000-0000000000c2', 'f0000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000d1'),
   ('c3000000-0000-4000-8000-0000000000c3', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1');
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.reward_redemptions set status = 'approved' where id = 'c2000000-0000-4000-8000-0000000000c2'$$),
   0, 'CA-15 : approbation d''une demande du foyer B sans effet');
 select is(pg_temp.try_exec($$update public.reward_redemptions set status = 'approved' where id = 'c3000000-0000-4000-8000-0000000000c3'$$),
@@ -144,7 +147,7 @@ select is((select row(child_id, reward_id)::text from public.reward_redemptions 
   row('00000000-0000-4000-8000-0000000000c1'::uuid, 'f0000000-0000-4000-8000-0000000000f1'::uuid)::text, 'CA-15 : demande du foyer A inchangée');
 
 -- Enfant A : demande de récompense hors foyer et réaffectations de sa tâche vers un autre foyer.
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select throws_ok($$insert into public.reward_redemptions (reward_id, child_id)
   values ('f0000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000c1')$$,
   '42501', null, 'CA-14 : demande d''une récompense d''un autre foyer par un enfant refusée');
@@ -164,7 +167,7 @@ select is((select count(*) from public.reward_redemptions where reward_id in ('f
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a6000000-0000-4000-8000-0000000000a6', '71000000-0000-4000-8000-0000000000a6', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day');
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set family_id = 'b0000000-0000-4000-8000-00000000000b',
   task_template_id = '70000000-0000-4000-8000-000000000072' where id = 'a6000000-0000-4000-8000-0000000000a6'$$),
   0, 'CA-17 : l''enfant B ne déplace pas une instance du foyer A (0 ligne)');
@@ -211,7 +214,7 @@ delete from public.task_instances where id in ('a7000000-0000-4000-8000-00000000
 delete from public.reward_redemptions where id in ('c2000000-0000-4000-8000-0000000000c2', 'c3000000-0000-4000-8000-0000000000c3', 'c5000000-0000-4000-8000-0000000000c5');
 
 -- Non-régression : parcours nominaux intra-foyer (parent A puis enfant A).
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select lives_ok($$insert into public.manual_adjustments (family_id, child_id, parent_id, type, points_amount, reason)
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 'add_points', 50, 'test')$$,
   'CA-07 : ajustement dans le foyer A');
@@ -231,7 +234,7 @@ select lives_ok($$update public.reward_redemptions set status = 'approved' where
   'CA-07 : approbation d''une demande du foyer A');
 select lives_ok($$update public.task_instances set status = 'validated' where id = 'a9000000-0000-4000-8000-0000000000a9'$$,
   'CA-07 : validation d''une tâche du foyer A');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select lives_ok($$insert into public.reward_redemptions (reward_id, child_id)
   values ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$, 'CA-07 : demande de l''enfant A pour son foyer');
 select lives_ok($$update public.task_instances set status = 'awaiting_validation' where id = 'a5000000-0000-4000-8000-0000000000a5'$$,
@@ -280,16 +283,16 @@ create function pg_temp.lues_ok() returns text language sql as $f$
   select string_agg(pg_temp.lues(tbl, ok)::text, ',' order by tbl) from lignes $f$;
 create function pg_temp.lues_ko() returns text language sql as $f$
   select string_agg(pg_temp.lues(tbl, ko)::text, ',' order by tbl) from lignes $f$;
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le parent A ne lit aucune ligne incohérente');
 select is(pg_temp.lues_ok(), '1,2,1,1', 'CA-21 : le parent A lit encore les lignes cohérentes de son foyer');
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","session_id":"s-test"}', true);
 select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le enfant A ne lit aucune ligne incohérente');
 select is(pg_temp.lues_ok(), '1,2,1,1', 'CA-21 : le enfant A lit encore les lignes cohérentes de son foyer');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","session_id":"s-test"}', true);
 select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le parent B ne lit aucune ligne incohérente');
 select is(pg_temp.lues_ok(), '0,0,0,0', 'CA-21 : le parent B ne lit aucune ligne du foyer A');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","session_id":"s-test"}', true);
 select is(pg_temp.lues_ko(), '0,0,0,0', 'CA-21 : le enfant B ne lit aucune ligne incohérente');
 select is(pg_temp.lues_ok(), '0,0,0,0', 'CA-21 : le enfant B ne lit aucune ligne du foyer A');
 reset role;
@@ -301,7 +304,7 @@ delete from public.task_instances where id in ('a7000000-0000-4000-8000-00000000
 -- Modèles de tâche et badges : même règle de cohérence du foyer (CA-22 à CA-25).
 create temp table etat_modeles as select pg_temp.etat_b() as b,
   (select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-0000000000c1') as notifs_a;
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-test"}', true);
 select throws_ok($$insert into public.task_templates (family_id, assigned_to_user_id, title, due_time, created_by_user_id)
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', 'Modèle hors foyer', '18:00', '00000000-0000-4000-8000-0000000000a1')$$, '42501', null, 'CA-22 : modèle assigné à l''enfant d''un autre foyer refusé');
 select throws_ok($$insert into public.task_templates (family_id, assigned_to_user_id, title, due_time, created_by_user_id)
