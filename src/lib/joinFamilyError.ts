@@ -12,3 +12,14 @@ export function classifyJoinFamilyError(message: string): JoinFamilyErrorKind {
   if (message.includes("Family member limit reached")) return "limitReached";
   return "generic";
 }
+
+/**
+ * Lit la réponse de la RPC join_family_with_code : NULL pour un code refusé, sinon le foyer rejoint.
+ * La RPC renvoie un scalaire (une seule ligne, quelle que soit l'issue) pour que la forme de la réponse ne révèle
+ * jamais si un code est bon.
+ */
+export function readJoinedFamily(data: unknown): { id: string; name: string } | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  const { joined_family_id: id, joined_family_name: name } = data as Record<string, unknown>;
+  return typeof id === "string" && typeof name === "string" ? { id, name } : null;
+}

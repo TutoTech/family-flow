@@ -66,8 +66,9 @@ select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$
 
 -- CA-06 : C1 rejoint B avec le bon code, saisi avec casse et espaces.
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
-select results_eq($$select joined_family_id, joined_family_name from public.join_family_by_invite_code('  BBBB2222 ')$$,
-  $$values ('b0000000-0000-4000-8000-00000000000b'::uuid, 'Foyer B'::text)$$, 'CA-06 : la RPC renvoie l''id et le nom de B');
+select is(public.join_family_with_code('  BBBB2222 '),
+  jsonb_build_object('joined_family_id', 'b0000000-0000-4000-8000-00000000000b', 'joined_family_name', 'Foyer B'),
+  'CA-06 : la RPC renvoie l''id et le nom de B');
 select is((select count(*) from public.families where id = 'b0000000-0000-4000-8000-00000000000b'), 1::bigint, 'CA-06 : C1 voit B');
 
 -- CA-09 : B (free) a déjà un enfant ; C2 est refusé par le quota.

@@ -1,19 +1,21 @@
 -- Limiter les essais de code du foyer (WORK-539).
--- Les trois points d'entrée qui vérifient un code de foyer (get_child_login_email, join_family_by_invite_code et
--- find_family_for_child_signup, appelée par l'Edge Function create-child-account) comptent les essais ratés par
+-- Les trois points d'entrée qui vérifient un code de foyer (get_child_login_email, join_family_with_code, utilisée
+-- aussi par l'ancienne join_family_by_invite_code, et find_family_for_child_signup, appelée par l'Edge Function
+-- create-child-account) comptent les essais ratés par
 -- appareil (clé dérivée de l'adresse IP). Après 10 échecs en 15 minutes, l'appareil est refusé pendant 15 minutes,
 -- même avec un bon code. Le code du foyer ne s'écrit plus que par une fonction serveur.
 --
--- Type : expand. Nouvelle table (schéma private, hors API), nouvelles fonctions, nouveau déclencheur ; deux fonctions
--- redéfinies avec la même signature. Aucun DROP (hors drop trigger if exists de son propre déclencheur, pour
+-- Type : expand. Nouvelle table (schéma private, hors API), nouvelles fonctions (dont la RPC d'adhésion
+-- join_family_with_code), nouveau déclencheur ; deux fonctions redéfinies avec la même signature. Aucun DROP (hors drop trigger if exists de son propre déclencheur, pour
 -- l'idempotence), aucune réécriture de donnée existante.
--- Compatibilité N-1 : l'ancien front affiche le code brut too_many_attempts après 10 échecs ; une adhésion avec un
--- mauvais code renvoie désormais une liste vide (aucun rattachement). L'ancienne Edge Function lit families
--- directement et continue de fonctionner, sans limite.
+-- Compatibilité N-1 : l'ancien front affiche le code brut too_many_attempts après 10 échecs. Il appelle encore
+-- join_family_by_invite_code, qui rattache toujours avec un bon code mais ne renvoie plus aucune ligne : il affiche
+-- « Bienvenue » sans nom de foyer puis recharge la page, avec un bon comme avec un mauvais code (aucun rattachement
+-- dans ce second cas). L'ancienne Edge Function lit families directement et continue de fonctionner, sans limite.
 -- Durée / verrous : instantanée ; CREATE TRIGGER prend un verrou SHARE ROW EXCLUSIVE bref sur families.
 -- Retour arrière : nouvelle migration qui recrée get_child_login_email (20260319070326_child_login_helper.sql) et
--- join_family_by_invite_code (20261219120000_family_deletion_guard.sql). La garde sur invite_code et la table peuvent
--- rester (la table se vide d'elle-même en 30 minutes au plus).
+-- join_family_by_invite_code (20261219120000_family_deletion_guard.sql). La garde sur invite_code, la table et
+-- join_family_with_code peuvent rester (la table se vide d'elle-même en 30 minutes au plus).
 --
 -- Pourquoi les échecs ne lèvent pas d'exception : PostgREST annule la transaction sur exception, ce qui annulerait
 -- l'incrément du compteur. Seul le refus « bloqué », qui n'écrit rien, lève une exception.
@@ -21,6 +23,12 @@
 -- première écriture du verrou, avant toute lecture du code. L'en-tête « Prefer: tx=rollback » reste refusé tant
 -- que le réglage PostgREST db-tx-end garde sa valeur par défaut (commit) : s'il change, un client pourrait annuler
 -- son compteur.
+-- Forme de la réponse : un client peut demander à PostgREST d'annuler la transaction selon le nombre de lignes
+-- renvoyées ou leur contenu (réponse « objet unique », filtres sur le résultat, max-affected). Si une fonction
+-- d'ensemble renvoyait 0 ligne pour un code inconnu et 1 pour un bon code, il saurait si un code est bon sans que
+-- l'essai raté soit compté. Les points d'entrée appelables par un client ont donc une réponse dont la forme ne
+-- dépend pas du code : un scalaire (get_child_login_email, join_family_with_code : toujours une ligne, aucun
+-- filtre possible) ou jamais aucune ligne (join_family_by_invite_code, conservée pour le front N-1).
 -- lock_timeout : échec propre au bout de 5 s plutôt que de mettre l'application en file derrière la migration.
 
 set local lock_timeout = '5s';
@@ -186,10 +194,13 @@ begin
 end;
 $$;
 
--- 6. Adhésion d'un parent par code : même signature et même type de retour.
-create or replace function public.join_family_by_invite_code(_code text)
-returns table (joined_family_id uuid, joined_family_name text)
+-- 6. Adhésion d'un parent par code. Réponse scalaire (jsonb), donc toujours une seule ligne : sa forme ne dépend pas
+-- du code. NULL pour un code vide, inconnu ou d'un foyer en cours de suppression (essai compté, sans exception) ;
+-- sinon l'identifiant et le nom du foyer rejoint.
+create or replace function public.join_family_with_code(_code text)
+returns jsonb
 language plpgsql
+volatile
 security definer
 set search_path = public, pg_temp
 set statement_timeout to '60s'
@@ -227,11 +238,11 @@ begin
     select f.id, f.name, f.deletion_started_at into _family, _family_name, _closed
       from public.families f where f.invite_code = _norm for update;
   end if;
-  -- Code vide, inconnu ou foyer en cours de suppression : aucune ligne renvoyée et essai compté. Pas d'exception,
-  -- sinon PostgREST annulerait l'incrément du compteur.
+  -- Code vide, inconnu ou foyer en cours de suppression : NULL et essai compté. Pas d'exception, sinon PostgREST
+  -- annulerait l'incrément du compteur.
   if _family is null or _closed is not null then
     perform private.invite_attempt_fail(_client);
-    return;
+    return null;
   end if;
 
   -- Relecture verrouillée : deux adhésions simultanées du même compte ne passent pas toutes les deux.
@@ -242,7 +253,26 @@ begin
 
   -- Les quotas du plan restent appliqués par les triggers existants sur profiles.
   update public.profiles p set family_id = _family where p.user_id = _uid;
-  return query select _family, _family_name;
+  return jsonb_build_object('joined_family_id', _family, 'joined_family_name', _family_name);
+end;
+$$;
+
+revoke all on function public.join_family_with_code(text) from public, anon;
+grant execute on function public.join_family_with_code(text) to authenticated;
+
+-- Ancienne RPC d'adhésion, conservée pour le front N-1 (même signature). Elle rattache comme join_family_with_code
+-- mais ne renvoie jamais aucune ligne : une fonction d'ensemble dont le nombre de lignes dépendrait du code
+-- permettrait d'annuler l'essai raté par la forme de la réponse. À supprimer dans une migration « contract » une
+-- fois le front N-1 retiré.
+create or replace function public.join_family_by_invite_code(_code text)
+returns table (joined_family_id uuid, joined_family_name text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set statement_timeout to '60s'
+as $$
+begin
+  perform public.join_family_with_code(_code);
 end;
 $$;
 

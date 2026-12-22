@@ -1,11 +1,11 @@
 -- Limitation des essais de code du foyer (WORK-539) : clé client, compteur partagé par les trois points d'entrée,
 -- blocage de 15 minutes, droits, garde sur families.invite_code. Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a, « aaaa1111 ») et B (…0b, « bbbb2222 »), plan family ; PA (…a1) parent et EA (…ea, « Léa ») enfant
--- de A, PB (…b1) parent de B ; parents sans foyer P3 (…d3), P4 (…d4), P5 (…d5).
+-- de A, PB (…b1) parent de B ; parents sans foyer P3 (…d3), P4 (…d4), P5 (…d5), P6 (…d6).
 -- now() est figé dans la transaction : le passage du temps est simulé en modifiant private.invite_code_attempts.
 -- Chaque critère utilise sa propre adresse de documentation (203.0.113.0/24) pour ne pas dépendre des autres.
 begin;
-select plan(49);
+select plan(56);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
@@ -15,7 +15,7 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', n, 'role', r)
 from (values ('a1', 'PA', 'parent'), ('ea', 'Léa', 'child'), ('b1', 'PB', 'parent'), ('d3', 'P3', 'parent'),
-  ('d4', 'P4', 'parent'), ('d5', 'P5', 'parent')) u(k, n, r);
+  ('d4', 'P4', 'parent'), ('d5', 'P5', 'parent'), ('d6', 'P6', 'parent')) u(k, n, r);
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a'
   where user_id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000ea');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = '00000000-0000-4000-8000-0000000000b1';
@@ -96,25 +96,26 @@ select is(public.get_child_login_email('Personne', 'zzzzzzzzzzzz'), null,
 reset role;
 select is(pg_temp.echecs('203.0.113.11'), 3, 'CA-11 : nouvelle fenêtre à 3 échecs');
 
--- ── Adhésion d'un parent (CA-12 à CA-16) ─────────────────────────────────────────────────────────────────────
+-- ── Adhésion d'un parent (CA-12 à CA-16), par join_family_with_code (RPC appelée par le front) ─────────────────
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d3"}', true);
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.12"}', true);
-select is_empty($$select * from public.join_family_by_invite_code('zzzzzzzzzzzz')$$, 'CA-12 : code inconnu : aucune ligne');
+select is(public.join_family_with_code('zzzzzzzzzzzz'), null::jsonb, 'CA-12 : code inconnu : NULL');
 
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.13"}', true);
-do $$ begin for i in 1..10 loop perform public.join_family_by_invite_code('zzzzzzzzzzzz'); end loop; end $$;
-select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$, 'P0001', 'too_many_attempts',
+do $$ begin for i in 1..10 loop perform public.join_family_with_code('zzzzzzzzzzzz'); end loop; end $$;
+select throws_ok($$select public.join_family_with_code('bbbb2222')$$, 'P0001', 'too_many_attempts',
   'CA-13 : après 10 échecs, même le bon code est refusé');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.14"}', true);
-select throws_ok($$select * from public.join_family_by_invite_code('zzzzzzzzzzzz')$$, 'P0001', 'already_in_family',
+select throws_ok($$select public.join_family_with_code('zzzzzzzzzzzz')$$, 'P0001', 'already_in_family',
   'CA-14 : un parent déjà rattaché reçoit already_in_family quel que soit le code');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4"}', true);
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.15"}', true);
-select results_eq($$select joined_family_name from public.join_family_by_invite_code('  BBBB2222 ')$$,
-  $$values ('Foyer B'::text)$$, 'CA-15 : un bon code fonctionne depuis une adresse non bloquée');
+select is(public.join_family_with_code('  BBBB2222 '),
+  jsonb_build_object('joined_family_id', 'b0000000-0000-4000-8000-00000000000b', 'joined_family_name', 'Foyer B'),
+  'CA-15 : un bon code fonctionne depuis une adresse non bloquée');
 reset role;
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d3'), null::uuid,
   'CA-12 : P3 toujours sans foyer');
@@ -130,13 +131,33 @@ select is((select family_id from public.profiles where user_id = '00000000-0000-
 update public.families set deletion_started_at = now() where id = 'a0000000-0000-4000-8000-00000000000a';
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d5"}', true);
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.16"}', true);
-select is_empty($$select * from public.join_family_by_invite_code('aaaa1111')$$,
-  'CA-16 : foyer en cours de suppression : aucune ligne');
+select is(public.join_family_with_code('aaaa1111'), null::jsonb, 'CA-16 : foyer en cours de suppression : NULL');
 reset role;
 select is(pg_temp.echecs('203.0.113.16'), 1, 'CA-16 : essai compté');
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d5'), null::uuid,
   'CA-16 : P5 toujours sans foyer');
 update public.families set deletion_started_at = null where id = 'a0000000-0000-4000-8000-00000000000a';
+
+-- ── Adhésion : la forme de la réponse ne dépend pas du code (CA-44) ─────────────────────────────────────────
+-- Sinon un client pourrait faire annuler la transaction par PostgREST selon la réponse (« objet unique »,
+-- filtres, max-affected) et apprendre si un code est bon sans que l'essai raté soit compté.
+select ok((select prorettype = 'jsonb'::regtype and not proretset and prosecdef from pg_proc
+  where oid = 'public.join_family_with_code(text)'::regprocedure),
+  'CA-44 : join_family_with_code est scalaire (une seule ligne, aucun filtre possible) et SECURITY DEFINER');
+select ok(not has_function_privilege('anon', 'public.join_family_with_code(text)', 'execute'), 'CA-44 : pas d''EXECUTE pour anon');
+select ok(has_function_privilege('authenticated', 'public.join_family_with_code(text)', 'execute'),
+  'CA-44 : EXECUTE pour authenticated');
+-- L'ancienne RPC (front N-1) ne renvoie jamais de ligne, avec un mauvais comme avec un bon code.
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d6"}', true);
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.44"}', true);
+select is_empty($$select * from public.join_family_by_invite_code('zzzzzzzzzzzz')$$,
+  'CA-44 : ancienne RPC, code inconnu : aucune ligne');
+select is_empty($$select * from public.join_family_by_invite_code('aaaa1111')$$,
+  'CA-44 : ancienne RPC, bon code : aucune ligne non plus');
+reset role;
+select is(pg_temp.echecs('203.0.113.44'), 1, 'CA-44 : ancienne RPC : essai raté compté');
+select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d6'),
+  'a0000000-0000-4000-8000-00000000000a'::uuid, 'CA-44 : ancienne RPC : le bon code rattache toujours (front N-1)');
 
 -- ── Inscription d'un enfant (CA-17 à CA-20) ──────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'public.find_family_for_child_signup(text, text)', 'execute'),
@@ -163,7 +184,7 @@ set local role anon; select set_config('request.jwt.claims', '{"role":"anon"}', 
 select set_config('request.headers', '{"x-forwarded-for":"203.0.113.21"}', true);
 do $$ begin for i in 1..4 loop perform public.get_child_login_email('Personne', 'zzzzzzzzzzzz'); end loop; end $$;
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d5"}', true);
-do $$ begin for i in 1..3 loop perform public.join_family_by_invite_code('zzzzzzzzzzzz'); end loop; end $$;
+do $$ begin for i in 1..3 loop perform public.join_family_with_code('zzzzzzzzzzzz'); end loop; end $$;
 set local role service_role;
 do $$ begin for i in 1..3 loop perform public.find_family_for_child_signup('zzzzzzzzzzzz', '203.0.113.21'); end loop; end $$;
 set local role anon; select set_config('request.jwt.claims', '{"role":"anon"}', true);

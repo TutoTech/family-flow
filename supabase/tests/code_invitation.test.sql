@@ -70,8 +70,8 @@ select matches((select column_default from information_schema.columns
 update public.families set plan = 'family' where name = 'Foyer Neuf';
 select set_config('test.code', (select '  ' || upper(invite_code) || ' ' from public.families where name = 'Foyer Neuf'), true);
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4"}', true);
-select results_eq($$select joined_family_name from public.join_family_by_invite_code(current_setting('test.code'))$$,
-  $$values ('Foyer Neuf'::text)$$, 'CA-08 : P4 rejoint le foyer neuf avec le code de 12 caractères');
+select is(public.join_family_with_code(current_setting('test.code')) ->> 'joined_family_name', 'Foyer Neuf',
+  'CA-08 : P4 rejoint le foyer neuf avec le code de 12 caractères');
 reset role;
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d4'),
   (select id from public.families where name = 'Foyer Neuf'), 'CA-08 : P4 rattaché au foyer neuf');

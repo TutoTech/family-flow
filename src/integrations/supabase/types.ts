@@ -870,6 +870,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      join_family_with_code: { Args: { _code: string }; Returns: Json }
       join_family_by_invite_code: {
         Args: { _code: string }
         Returns: {
