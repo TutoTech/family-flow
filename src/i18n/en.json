@@ -194,7 +194,7 @@
     "invalidLinkDesc": "This reset link is invalid or expired.",
     "success": "Success",
     "childFamilyCode": "Family code",
-    "childFamilyCodePlaceholder": "e.g. a1b2c3d4",
+    "childFamilyCodePlaceholder": "e.g. 3f9a1c07b2e4",
     "childNamePlaceholder": "Your first name",
     "childNotFound": "No child found with this name in this household."
   },
@@ -258,7 +258,7 @@
     "joinTitle": "Join a household",
     "joinDesc": "Enter the invite code shared by a parent of the household.",
     "inviteCode": "Invite code",
-    "inviteCodePlaceholder": "e.g. a1b2c3d4",
+    "inviteCodePlaceholder": "e.g. 3f9a1c07b2e4",
     "searching": "Searching…",
     "join": "Join",
     "invalidCode": "Invalid code",

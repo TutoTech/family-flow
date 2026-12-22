@@ -3,7 +3,7 @@
 -- les droits de son propriétaire et contourne la RLS des tables sous-jacentes. Une vue
 -- matérialisée ne supporte pas la RLS : elle est refusée dans public.
 -- Les fonctions SECURITY DEFINER de public (hors déclencheurs, jamais appelables directement) ne doivent pas être
--- exécutables par anon, sauf la liste blanche des deux parcours sans session : le droit EXECUTE accordé par
+-- exécutables par anon, sauf la liste blanche du parcours de connexion enfant : le droit EXECUTE accordé par
 -- défaut à PUBLIC doit être révoqué explicitement, ce que ce contrôle rend impossible à oublier.
 begin;
 select plan(9);
@@ -36,7 +36,7 @@ language sql stable as $$
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef
     and p.prorettype <> 'pg_catalog.trigger'::regtype
-    and p.proname not in ('lookup_family_by_invite_code', 'get_child_login_email')
+    and p.proname not in ('get_child_login_email')
     and has_function_privilege('anon', p.oid, 'execute')
 $$;
 
