@@ -857,5 +857,11 @@
     "activatedDesc": "Les tâches marquées ont été automatiquement suspendues.",
     "deactivated": "Mode vacances désactivé",
     "deactivatedDesc": "Les tâches suspendues ont été réactivées."
+  },
+  "errorBoundary": {
+    "title": "Oups, un problème est survenu",
+    "description": "L'application a rencontré une erreur inattendue. Rechargez la page pour continuer.",
+    "reload": "Recharger",
+    "reloading": "Mise à jour de l'application…"
   }
 }
