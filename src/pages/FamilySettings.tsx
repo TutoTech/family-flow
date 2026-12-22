@@ -794,7 +794,7 @@ export default function FamilySettingsPage() {
       <AlertDialog open={deleteOpen} onOpenChange={(open) => { if (!open) { setDeleteOpen(false); setDeleteConfirmText(""); } }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">{t("settings.deleteAccountConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogTitle className="text-destructive dark:text-red-400">{t("settings.deleteAccountConfirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("settings.deleteAccountConfirmDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-2">

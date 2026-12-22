@@ -244,6 +244,7 @@ export default function AccountSwitcher() {
               onChange={setPin}
               onComplete={verifyPin}
               disabled={verifying}
+              aria-label={t("accountSwitcher.pinInputLabel")}
             >
               <InputOTPGroup>
                 <InputOTPSlot index={0} />

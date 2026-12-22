@@ -102,6 +102,7 @@ export default function SetPinDialog({ hasExistingPin, onPinSet }: Props) {
               value={pin}
               onChange={setPin}
               onComplete={handlePinEntered}
+              aria-label={t("accountSwitcher.pinInputLabel")}
             >
               <InputOTPGroup>
                 <InputOTPSlot index={0} />
@@ -115,6 +116,7 @@ export default function SetPinDialog({ hasExistingPin, onPinSet }: Props) {
               maxLength={4}
               value={confirmPin}
               onChange={setConfirmPin}
+              aria-label={t("accountSwitcher.pinConfirmInputLabel")}
               onComplete={handleConfirmPin}
               disabled={saving}
             >
