@@ -107,10 +107,10 @@ select lives_ok($$
     ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 5, 0.5, 'Manuelle'),
     ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 5, 0.5, 'Manuelle')$$,
   'CA-02 : deux pénalités manuelles s''insèrent sans conflit');
--- N-1 : le déclencheur ne déduit pas les pénalités manuelles (l'application les déduit elle-même), mais les compte.
+-- WORK-461 : le déclencheur déduit aussi les pénalités manuelles (l'application ne réécrit plus child_stats) et les compte.
 select is((select row(current_points, wallet_balance, daily_penalties)::text from public.child_stats
     where child_id = '00000000-0000-4000-8000-0000000000c1'),
-  '(80,8.00,4)', 'CA-10 : pénalités manuelles non déduites par le déclencheur, daily_penalties incrémenté');
+  '(70,7.00,4)', 'WORK-461 : pénalités manuelles déduites par le déclencheur, daily_penalties incrémenté');
 
 -- CA-09 : l'instance doit appartenir à l'enfant et au foyer passés (jamais de pénalité sur l'instance d'autrui).
 set local role service_role;
