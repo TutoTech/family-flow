@@ -340,6 +340,7 @@
     "noTasksHint": "Tes parents vont bientôt ajouter des missions !",
     "myTasks": "Mes tâches",
     "myColor": "Ma couleur de fond",
+    "colorUpdateError": "Impossible de changer la couleur de cette tâche. Réessaie plus tard.",
     "done": "C'est fait !",
     "wellDone": "Bien joué !",
     "taskSent": "Ta tâche a été envoyée pour validation.",

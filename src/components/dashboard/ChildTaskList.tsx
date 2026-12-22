@@ -112,8 +112,9 @@ export default function ChildTaskList() {
   const handleColorChange = async (taskId: string, templateId: string, color: string) => {
     try {
       await updateChildTaskColor.mutateAsync({ templateId, color });
-    } catch (err) {
-      toast({ title: t("common.error"), description: getErrorMessage(err), variant: "destructive" });
+    } catch {
+      // Le message technique de la base (« forbidden », « invalid_color ») n'est jamais montré à l'enfant.
+      toast({ title: t("common.error"), description: t("childTasks.colorUpdateError"), variant: "destructive" });
     }
   };
 
@@ -229,7 +230,7 @@ export default function ChildTaskList() {
                     {/* Color Picker for Child */}
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t("childTasks.myColor")}>
                           <Palette className="h-4 w-4" />
                         </Button>
                       </PopoverTrigger>
