@@ -143,6 +143,10 @@ update public.family_settings set timezone = 'Pacific/Kiritimati', auto_validate
   where family_id = 'a0000000-0000-4000-8000-00000000000a';
 update public.family_settings set timezone = 'Pacific/Pago_Pago', auto_validate_after_midnight = true
   where family_id = 'b0000000-0000-4000-8000-00000000000b';
+-- Les instances du jour générées en CA-04 partagent le modèle des fixtures ci-dessous : selon l'heure UTC, leur date
+-- coïncide avec l'une d'elles et l'index unique (modèle, date) de WORK-458 refuse l'insertion.
+delete from public.task_instances
+  where task_template_id in ('70000000-0000-4000-8000-000000000071', '70000000-0000-4000-8000-000000000072');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at, status) values
   ('a5000000-0000-4000-8000-0000000000a1', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
    '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Pacific/Kiritimati')::date - 1, now(), 'awaiting_validation'),
@@ -150,7 +154,7 @@ insert into public.task_instances (id, task_template_id, family_id, assigned_to_
    '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Pacific/Pago_Pago')::date - 1, now(), 'awaiting_validation'),
   ('b5000000-0000-4000-8000-0000000000b2', '70000000-0000-4000-8000-000000000072', 'b0000000-0000-4000-8000-00000000000b',
    '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Pacific/Pago_Pago')::date, now(), 'awaiting_validation');
--- Les instances du jour générées plus haut ne doivent pas entrer en jeu : on ne suit que celles ci-dessus.
+-- Les instances des modèles d'exemple du foyer restent en base ; on ne suit que les fixtures ci-dessus.
 set local role service_role;
 select lives_ok($$select public.auto_validate_pending_tasks()$$, 'ca05_auto_validate_et_streak : exécution par service_role');
 reset role;
