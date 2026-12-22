@@ -771,6 +771,8 @@
     "changePin": "Change PIN Code",
     "enterNewPin": "Enter a 4-digit PIN to protect access to your account.",
     "confirmNewPin": "Confirm your PIN code.",
+    "pinInputLabel": "4-digit PIN code",
+    "pinConfirmInputLabel": "Confirm PIN code",
     "pinMismatch": "PIN codes don't match.",
     "pinSet": "PIN code set successfully!"
   },

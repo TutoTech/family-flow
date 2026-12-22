@@ -99,7 +99,7 @@ export default function DashboardLayout({ children, title }: Props) {
                     <span className="text-sm text-muted-foreground">{t("theme.label")}</span>
                     <ThemeToggle />
                   </div>
-                  <Button variant="ghost" className="justify-start gap-2 text-destructive" onClick={handleSignOut}>
+                  <Button variant="ghost" className="justify-start gap-2 text-destructive dark:text-red-400" onClick={handleSignOut}>
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     {t("nav.signOut")}
                   </Button>

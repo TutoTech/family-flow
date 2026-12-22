@@ -595,3 +595,16 @@ describe("FamilySettings : conservation des données (WORK-505)", () => {
     expect(mocks.updateSettings).not.toHaveBeenCalled();
   });
 });
+
+describe("FamilySettings : contraste de la zone de danger (WORK-523)", () => {
+  // WCAG 1.4.3 : en sombre, `text-destructive` seul (#c64339 sur #121716) ne fait que 3,67:1 ;
+  // `dark:text-red-400` reprend le motif du titre « Zone de danger » et dépasse 4,5:1.
+  it("titre de suppression de compte contrasté en sombre", async () => {
+    const user = userEvent.setup();
+    await afficher("fr");
+    await user.click(await screen.findByRole("button", { name: fr.settings.deleteAccount }));
+    const dialogue = within(await screen.findByRole("alertdialog"));
+    const titre = dialogue.getByRole("heading", { name: fr.settings.deleteAccountConfirmTitle });
+    expect(titre).toHaveClass("text-destructive", "dark:text-red-400");
+  });
+});

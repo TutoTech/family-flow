@@ -82,4 +82,12 @@ describe("DashboardLayout : noms accessibles", () => {
       expect(panneau.queryByText(francais)).toBeNull();
     }
   });
+
+  // WCAG 1.4.3 : en sombre, `text-destructive` seul ne fait que 3,67:1 sur le fond du panneau.
+  it("déconnexion mobile contrastée en sombre", async () => {
+    await afficher("fr", "parent");
+    await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const panneau = within(screen.getByRole("dialog"));
+    expect(panneau.getByRole("button", { name: nom("Déconnexion") })).toHaveClass("text-destructive", "dark:text-red-400");
+  });
 });
