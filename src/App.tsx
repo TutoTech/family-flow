@@ -15,6 +15,7 @@ import { SkinProvider } from "@/hooks/useSkin";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProfileSwitchProvider } from "@/hooks/useProfileSwitch";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 
 /*
  * Chaque page est chargée à la demande (code-splitting) afin de réduire
@@ -58,6 +59,7 @@ const App = () => (
         <Toaster />
         <Sonner />
 
+        <AppErrorBoundary>
         <BrowserRouter>
           {/* Fournisseur d'authentification (session, profil, rôle) */}
           <AuthProvider>
@@ -120,6 +122,7 @@ const App = () => (
             </ProfileSwitchProvider>
           </AuthProvider>
         </BrowserRouter>
+        </AppErrorBoundary>
       </TooltipProvider>
     </QueryClientProvider>
     </SkinProvider>

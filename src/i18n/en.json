@@ -857,5 +857,11 @@
     "activatedDesc": "Marked tasks have been automatically suspended.",
     "deactivated": "Vacation mode disabled",
     "deactivatedDesc": "Suspended tasks have been re-enabled."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "The app ran into an unexpected error. Reload the page to continue.",
+    "reload": "Reload",
+    "reloading": "Updating the app…"
   }
 }
