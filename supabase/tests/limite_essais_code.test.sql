@@ -1,24 +1,28 @@
 -- Limitation des essais de code du foyer (WORK-539) : clé client, compteur partagé par les trois points d'entrée,
 -- blocage de 15 minutes, droits, garde sur families.invite_code. Données fictives, annulées en fin de transaction.
 -- Foyers A (…0a, « aaaa1111 ») et B (…0b, « bbbb2222 »), plan family ; PA (…a1) parent et EA (…ea, « Léa ») enfant
--- de A, PB (…b1) parent de B ; parents sans foyer P3 (…d3), P4 (…d4), P5 (…d5), P6 (…d6).
+-- de A, PB (…b1) parent de B ; foyer C (…0c, « cccc3333 », plan free, déjà plein pour les parents) et son parent
+-- PC (…c1) ; parents sans foyer P3 (…d3), P4 (…d4), P5 (…d5), P6 (…d6), P7 (…d7).
 -- now() est figé dans la transaction : le passage du temps est simulé en modifiant private.invite_code_attempts.
 -- Chaque critère utilise sa propre adresse de documentation (203.0.113.0/24) pour ne pas dépendre des autres.
 begin;
-select plan(56);
+select plan(64);
 
 insert into public.families (id, name, invite_code, plan) values
   ('a0000000-0000-4000-8000-00000000000a', 'Foyer A', 'aaaa1111', 'family'),
-  ('b0000000-0000-4000-8000-00000000000b', 'Foyer B', 'bbbb2222', 'family');
+  ('b0000000-0000-4000-8000-00000000000b', 'Foyer B', 'bbbb2222', 'family'),
+  ('c0000000-0000-4000-8000-00000000000c', 'Foyer C', 'cccc3333', 'free');
 -- handle_new_user crée le profil (sans foyer) et le rôle.
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
   'authenticated', k || '@example.test', json_build_object('name', n, 'role', r)
 from (values ('a1', 'PA', 'parent'), ('ea', 'Léa', 'child'), ('b1', 'PB', 'parent'), ('d3', 'P3', 'parent'),
-  ('d4', 'P4', 'parent'), ('d5', 'P5', 'parent'), ('d6', 'P6', 'parent')) u(k, n, r);
+  ('d4', 'P4', 'parent'), ('d5', 'P5', 'parent'), ('d6', 'P6', 'parent'), ('d7', 'P7', 'parent'),
+  ('c1', 'PC', 'parent')) u(k, n, r);
 update public.profiles set family_id = 'a0000000-0000-4000-8000-00000000000a'
   where user_id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000ea');
 update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = '00000000-0000-4000-8000-0000000000b1';
+update public.profiles set family_id = 'c0000000-0000-4000-8000-00000000000c' where user_id = '00000000-0000-4000-8000-0000000000c1';
 
 -- Nombre d'échecs de la fenêtre en cours pour une clé (lu sous le rôle propriétaire).
 create function pg_temp.echecs(_cle text) returns integer language sql stable as $f$
@@ -158,6 +162,23 @@ reset role;
 select is(pg_temp.echecs('203.0.113.44'), 1, 'CA-44 : ancienne RPC : essai raté compté');
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d6'),
   'a0000000-0000-4000-8000-00000000000a'::uuid, 'CA-44 : ancienne RPC : le bon code rattache toujours (front N-1)');
+-- Aucun refus lié au code non plus : le code d'un foyer plein (C, free, un parent) répond comme un code inconnu.
+set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d7"}', true);
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.46"}', true);
+select throws_like($$select public.join_family_with_code('cccc3333')$$, '%Family member limit reached%',
+  'CA-44 : préparation, la nouvelle RPC refuse bien le foyer plein (quota)');
+select is_empty($$select * from public.join_family_by_invite_code('cccc3333')$$,
+  'CA-44 : ancienne RPC, foyer plein : aucune ligne et aucune erreur, comme un code inconnu');
+-- Les refus indépendants du code restent visibles : blocage (adresse de CA-13) et compte déjà rattaché.
+select set_config('request.headers', '{"x-forwarded-for":"203.0.113.13"}', true);
+select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$, 'P0001', 'too_many_attempts',
+  'CA-44 : ancienne RPC : too_many_attempts relancé');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select throws_ok($$select * from public.join_family_by_invite_code('zzzzzzzzzzzz')$$, 'P0001', 'already_in_family',
+  'CA-44 : ancienne RPC : already_in_family relancé');
+reset role;
+select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000d7'), null::uuid,
+  'CA-44 : ancienne RPC, foyer plein : P7 toujours sans foyer');
 
 -- ── Inscription d'un enfant (CA-17 à CA-20) ──────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'public.find_family_for_child_signup(text, text)', 'execute'),
@@ -202,11 +223,27 @@ reset role;
 select ok((select relrowsecurity from pg_class where oid = 'private.invite_code_attempts'::regclass), 'CA-22 : RLS activée');
 
 -- ── Garde sur families.invite_code (CA-23 à CA-25) ───────────────────────────────────────────────────────────
-set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+-- La politique « Parents can update their family » exige une preuve PIN récente dans son WITH CHECK (WORK-490).
+-- Le déclencheur BEFORE s'exécute avant ce contrôle : sans preuve, un changement de nom échoue sur la RLS, mais un
+-- changement de code échoue sur la garde ; avec preuve, le nom passe et le code reste refusé.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-pa"}', true);
+select throws_ok($$update public.families set name = 'Foyer A2' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
+  '42501', 'new row violates row-level security policy for table "families"',
+  'CA-23 : témoin, sans preuve PIN le WITH CHECK refuse un changement de nom');
 select throws_ok($$update public.families set invite_code = 'zz' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
   '42501', 'invite_code_forbidden', 'CA-23 : un parent ne modifie pas directement le code de son foyer');
 select throws_ok($$update public.families set invite_code = 'bbbb2222' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
   '42501', 'invite_code_forbidden', 'CA-24 : le code d''un autre foyer renvoie 42501, pas 23505');
+reset role;
+insert into private.parent_pin_proofs (user_id, session_id, verified_at)
+  values ('00000000-0000-4000-8000-0000000000a1', 's-pa', now());
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","session_id":"s-pa"}', true);
+select lives_ok($$update public.families set name = 'Foyer A' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
+  'CA-23 : témoin, avec preuve PIN le parent modifie le nom de son foyer');
+select throws_ok($$update public.families set invite_code = 'zz' where id = 'a0000000-0000-4000-8000-00000000000a'$$,
+  '42501', 'invite_code_forbidden', 'CA-23 : avec preuve PIN, le code reste refusé');
 reset role;
 select is((select invite_code from public.families where id = 'a0000000-0000-4000-8000-00000000000a'), 'aaaa1111',
   'CA-23 : code de A inchangé');

@@ -9,9 +9,9 @@
 -- join_family_with_code), nouveau déclencheur ; deux fonctions redéfinies avec la même signature. Aucun DROP (hors drop trigger if exists de son propre déclencheur, pour
 -- l'idempotence), aucune réécriture de donnée existante.
 -- Compatibilité N-1 : l'ancien front affiche le code brut too_many_attempts après 10 échecs. Il appelle encore
--- join_family_by_invite_code, qui rattache toujours avec un bon code mais ne renvoie plus aucune ligne : il affiche
--- « Bienvenue » sans nom de foyer puis recharge la page, avec un bon comme avec un mauvais code (aucun rattachement
--- dans ce second cas). L'ancienne Edge Function lit families directement et continue de fonctionner, sans limite.
+-- join_family_by_invite_code, qui rattache toujours avec un bon code mais ne renvoie plus aucune ligne ni aucun refus
+-- lié au code : il affiche « Bienvenue » sans nom de foyer puis recharge la page, avec un bon code comme avec un
+-- mauvais code ou le code d'un foyer plein (aucun rattachement dans ces deux derniers cas). L'ancienne Edge Function lit families directement et continue de fonctionner, sans limite.
 -- Durée / verrous : instantanée ; CREATE TRIGGER prend un verrou SHARE ROW EXCLUSIVE bref sur families.
 -- Retour arrière : nouvelle migration qui recrée get_child_login_email (20260319070326_child_login_helper.sql) et
 -- join_family_by_invite_code (20261219120000_family_deletion_guard.sql). La garde sur invite_code, la table et
@@ -261,9 +261,11 @@ revoke all on function public.join_family_with_code(text) from public, anon;
 grant execute on function public.join_family_with_code(text) to authenticated;
 
 -- Ancienne RPC d'adhésion, conservée pour le front N-1 (même signature). Elle rattache comme join_family_with_code
--- mais ne renvoie jamais aucune ligne : une fonction d'ensemble dont le nombre de lignes dépendrait du code
--- permettrait d'annuler l'essai raté par la forme de la réponse. À supprimer dans une migration « contract » une
--- fois le front N-1 retiré.
+-- mais sa réponse ne dépend jamais du code : aucune ligne, et aucun refus lié au code. Un code inconnu renvoie
+-- 0 ligne : avec une réponse « objet unique », PostgREST annule alors la transaction et l'essai raté n'est pas
+-- compté. Un refus propre à un bon code (foyer plein, rattachement concurrent) servirait donc d'oracle sans limite.
+-- Seuls les refus levés avant toute lecture du code sont relancés. À supprimer dans une migration « contract »
+-- une fois le front N-1 retiré.
 create or replace function public.join_family_by_invite_code(_code text)
 returns table (joined_family_id uuid, joined_family_name text)
 language plpgsql
@@ -271,8 +273,32 @@ security definer
 set search_path = public, pg_temp
 set statement_timeout to '60s'
 as $$
+declare
+  _uid uuid := auth.uid();
+  _current uuid;
 begin
-  perform public.join_family_with_code(_code);
+  -- Refus indépendants du code, vérifiés ici pour ne pas les confondre avec les mêmes messages levés plus loin.
+  if _uid is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  select p.family_id into _current from public.profiles p where p.user_id = _uid;
+  if not found then
+    raise exception 'profile_not_found';
+  end if;
+  if _current is not null then
+    raise exception 'already_in_family';
+  end if;
+
+  begin
+    perform public.join_family_with_code(_code);
+  exception when others then
+    -- Le blocage est vérifié avant toute lecture du code : même réponse pour tous les codes.
+    if sqlerrm = 'too_many_attempts' then
+      raise;
+    end if;
+    -- Tout autre refus vient après la lecture d'un bon code (quotas du plan, rattachement concurrent) : on le tait.
+    -- Le bloc annule ses propres écritures ; rien n'a été compté pour ce code, qui n'est pas un essai raté.
+  end;
 end;
 $$;
 

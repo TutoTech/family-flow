@@ -73,7 +73,7 @@ select is((select count(*) from public.families where id = 'b0000000-0000-4000-8
 
 -- CA-09 : B (free) a déjà un enfant ; C2 est refusé par le quota.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c2"}', true);
-select throws_like($$select * from public.join_family_by_invite_code('bbbb2222')$$, '%Family member limit reached%',
+select throws_like($$select public.join_family_with_code('bbbb2222')$$, '%Family member limit reached%',
   'CA-09 : le quota du plan reste appliqué par la RPC');
 
 -- CA-13 (a) : create_family_and_join fonctionne pour P4.
