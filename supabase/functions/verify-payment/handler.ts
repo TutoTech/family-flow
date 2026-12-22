@@ -3,6 +3,7 @@
  */
 
 import { journaliserErreur } from "../_shared/journalErreur.ts";
+import { sessionAchetePlanFamille } from "../_shared/planFamille.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,6 +11,7 @@ export const corsHeaders = {
 };
 
 export interface CheckoutSessionLite {
+  id: string;
   mode: string;
   payment_status: string;
   payment_intent: unknown;
@@ -24,6 +26,10 @@ export interface VerifyPaymentDeps {
   getFamily(userId: string): Promise<{ familyId: string | null; plan: string | null }>;
   /** Sessions Checkout des clients Stripe portant l'e-mail donné. */
   listSessions(email: string): Promise<CheckoutSessionLite[]>;
+  /** Identifiant du prix Stripe du Plan Famille (STRIPE_PRICE_ID_FAMILY) : seul article qui active le plan. */
+  prixPlanFamille: string | undefined;
+  /** Identifiants de prix des articles de la session Checkout (null si un article n'a pas de prix). */
+  prixDesArticles(sessionId: string): Promise<(string | null)[]>;
   /** Appelle la fonction SQL claim_stripe_payment. */
   claim(familyId: string, paymentIntentId: string): PromiseLike<{ data: unknown; error: unknown }>;
 }
@@ -65,10 +71,22 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
     // Foyer déjà payant : réponse idempotente, sans appel Stripe.
     if (plan === "family") return json({ plan: "family" });
 
+    const prixAttendu = deps.prixPlanFamille?.trim();
+    if (!prixAttendu) {
+      // Sans prix de référence, impossible de savoir ce qui a été payé : aucune activation.
+      console.error("verify-payment : STRIPE_PRICE_ID_FAMILY absent");
+      return json({ error: "payment_not_configured" }, 500);
+    }
+
     const candidates = (await deps.listSessions(user.email)).filter((s) => estSessionDeLUtilisateur(s, user.id));
 
     let dejaUtilise = false;
     for (const s of candidates) {
+      if (!sessionAchetePlanFamille(await deps.prixDesArticles(s.id), prixAttendu)) {
+        // Même règle que le webhook : une session payée pour un autre produit n'active pas le plan.
+        console.warn("verify-payment : session payée hors Plan Famille ignorée");
+        continue;
+      }
       const { data, error } = await deps.claim(familyId, s.payment_intent as string);
       if (error) {
         journaliserErreur("verify-payment : échec de claim_stripe_payment", error);
