@@ -48,8 +48,8 @@ select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d3"}', true);
 select throws_ok($$update public.profiles set family_id = 'b0000000-0000-4000-8000-00000000000b' where user_id = auth.uid()$$,
   '42501', 'family_change_forbidden', 'CA-02 : rattachement direct d''un compte sans foyer refusé');
-select throws_ok($$select * from public.join_family_by_invite_code('zzzz9999')$$, 'P0001', 'invalid_invite_code', 'CA-07 : code inconnu refusé');
-select throws_ok($$select * from public.join_family_by_invite_code('')$$, 'P0001', 'invalid_invite_code', 'CA-07 : code vide refusé');
+select is_empty($$select * from public.join_family_by_invite_code('zzzz9999')$$, 'CA-07 : code inconnu refusé (aucune ligne)');
+select is_empty($$select * from public.join_family_by_invite_code('')$$, 'CA-07 : code vide refusé (aucune ligne)');
 
 reset role;
 select is((select family_id from public.profiles where user_id = '00000000-0000-4000-8000-0000000000a1'),
@@ -66,13 +66,14 @@ select throws_ok($$select * from public.join_family_by_invite_code('bbbb2222')$$
 
 -- CA-06 : C1 rejoint B avec le bon code, saisi avec casse et espaces.
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1"}', true);
-select results_eq($$select joined_family_id, joined_family_name from public.join_family_by_invite_code('  BBBB2222 ')$$,
-  $$values ('b0000000-0000-4000-8000-00000000000b'::uuid, 'Foyer B'::text)$$, 'CA-06 : la RPC renvoie l''id et le nom de B');
+select is(public.join_family_with_code('  BBBB2222 '),
+  jsonb_build_object('joined_family_id', 'b0000000-0000-4000-8000-00000000000b', 'joined_family_name', 'Foyer B'),
+  'CA-06 : la RPC renvoie l''id et le nom de B');
 select is((select count(*) from public.families where id = 'b0000000-0000-4000-8000-00000000000b'), 1::bigint, 'CA-06 : C1 voit B');
 
 -- CA-09 : B (free) a déjà un enfant ; C2 est refusé par le quota.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c2"}', true);
-select throws_like($$select * from public.join_family_by_invite_code('bbbb2222')$$, '%Family member limit reached%',
+select throws_like($$select public.join_family_with_code('bbbb2222')$$, '%Family member limit reached%',
   'CA-09 : le quota du plan reste appliqué par la RPC');
 
 -- CA-13 (a) : create_family_and_join fonctionne pour P4.

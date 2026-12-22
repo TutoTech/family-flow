@@ -8,10 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
-import { classifyJoinFamilyError, type JoinFamilyErrorKind } from "@/lib/joinFamilyError";
+import { classifyJoinFamilyError, readJoinedFamily, type JoinFamilyErrorKind } from "@/lib/joinFamilyError";
 
 // Titre et description du toast pour chaque refus de la RPC ; sans description, le message brut est affiché.
 const JOIN_ERROR_TOASTS: Record<JoinFamilyErrorKind, { title: string; desc?: string }> = {
+  tooManyAttempts: { title: "family.tooManyAttempts", desc: "family.tooManyAttemptsDesc" },
   invalidCode: { title: "family.invalidCode", desc: "family.invalidCodeDesc" },
   alreadyInFamily: { title: "family.alreadyInFamily", desc: "family.alreadyInFamilyDesc" },
   limitReached: { title: "payment.limitReached", desc: "payment.limitReachedDesc" },
@@ -39,7 +40,7 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
     setLoading(true);
     try {
       // L'adhésion (code, compte sans foyer, quotas du plan) est vérifiée côté serveur par la RPC.
-      const { data, error } = await supabase.rpc("join_family_by_invite_code", {
+      const { data, error } = await supabase.rpc("join_family_with_code", {
         _code: code.trim().toLowerCase(),
       });
 
@@ -50,7 +51,15 @@ export default function JoinFamilyDialog({ open, onOpenChange, onJoined }: Props
         return;
       }
 
-      toast({ title: t("family.welcomeJoined"), description: t("family.joinedDesc", { name: data?.[0]?.joined_family_name ?? "" }) });
+      // Code inconnu : la RPC renvoie NULL (sans exception, pour que l'essai raté reste compté).
+      // Le dialogue reste ouvert avec le code saisi, pour permettre de le corriger.
+      const joined = readJoinedFamily(data);
+      if (!joined) {
+        toast({ title: t("family.invalidCode"), description: t("family.invalidCodeDesc"), variant: "destructive" });
+        return;
+      }
+
+      toast({ title: t("family.welcomeJoined"), description: t("family.joinedDesc", { name: joined.name }) });
       setCode("");
       onOpenChange(false);
       onJoined();

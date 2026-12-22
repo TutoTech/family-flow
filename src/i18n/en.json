@@ -207,7 +207,8 @@
     "childFamilyCode": "Family code",
     "childFamilyCodePlaceholder": "e.g. 3f9a1c07b2e4",
     "childNamePlaceholder": "Your first name",
-    "childNotFound": "No child found with this name in this household."
+    "childNotFound": "No child found with this name in this household.",
+    "tooManyAttempts": "Too many attempts. Try again in 15 minutes."
   },
   "dashboard": {
     "parentTitle": "Parent Dashboard",
@@ -278,6 +279,8 @@
     "joinedDesc": "You have joined \"{{name}}\".",
     "alreadyInFamily": "You already belong to a household",
     "alreadyInFamilyDesc": "Your account is already linked to a household.",
+    "tooManyAttempts": "Too many attempts",
+    "tooManyAttemptsDesc": "Try again in 15 minutes.",
     "childNameTaken": "A child with this name already exists in this household.",
     "resetChildPassword": "Reset password",
     "resetChildPasswordTitle": "Reset password",

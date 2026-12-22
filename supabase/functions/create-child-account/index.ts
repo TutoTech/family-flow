@@ -33,19 +33,38 @@ Deno.serve(async (req) => {
     // Client admin (service role) pour créer des utilisateurs et contourner les RLS
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // ── Étape 1 : Valider le code famille ──
-    const { data: family, error: familyError } = await adminClient
-      .from("families")
-      .select("id, name, plan")
-      .eq("invite_code", family_invite_code.toLowerCase().trim())
-      .single();
+    // ── Étape 1 : Valider le code famille (essais ratés comptés par appareil côté base) ──
+    // L'adresse du client est transmise en paramètre : l'appel PostgREST ci-dessous porte les en-têtes de la fonction.
+    const { data: families, error: familyError } = await adminClient.rpc("find_family_for_child_signup", {
+      _invite_code: family_invite_code,
+      _forwarded_for: req.headers.get("x-forwarded-for"),
+    });
 
-    if (familyError || !family) {
+    if (familyError?.message?.includes("too_many_attempts")) {
+      return new Response(
+        JSON.stringify({ error: "too_many_attempts" }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (familyError) {
+      return new Response(
+        JSON.stringify({ error: "invite_code_check_failed" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const found = Array.isArray(families) ? families[0] : undefined;
+    if (!found) {
       return new Response(
         JSON.stringify({ error: "invalid_invite_code" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    const family = {
+      id: found.found_family_id as string,
+      name: found.found_family_name as string,
+      plan: found.found_family_plan as string,
+    };
 
     // ── Étape 2 : Vérifier les limites du plan ──
     const { data: existingMembers } = await adminClient

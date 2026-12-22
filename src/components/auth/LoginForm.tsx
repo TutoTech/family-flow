@@ -83,11 +83,11 @@ export default function LoginForm() {
       navigate("/dashboard");
     } catch (error) {
       const message = getErrorMessage(error);
-      toast({
-        title: t("auth.loginError"),
-        description: message === "Invalid login credentials" ? t("auth.invalidCredentials") : message || t("auth.loginError"),
-        variant: "destructive",
-      });
+      // Appareil bloqué après trop d'essais ratés de code : la base refuse avant toute vérification.
+      const description = message.includes("too_many_attempts")
+        ? t("auth.tooManyAttempts")
+        : message === "Invalid login credentials" ? t("auth.invalidCredentials") : message || t("auth.loginError");
+      toast({ title: t("auth.loginError"), description, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

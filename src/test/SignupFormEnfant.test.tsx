@@ -58,6 +58,18 @@ describe("SignupForm : inscription enfant refusée", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  it("affiche « trop de tentatives » sur une réponse 429", async () => {
+    invokeMock.mockResolvedValue(refusHttp(429, "too_many_attempts"));
+    inscrireEnfant();
+    await waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "auth.signupError", description: "auth.tooManyAttempts", variant: "destructive" }),
+      ),
+    );
+    expect(signInMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   it("un code inconnu en statut non 2xx garde le message générique, sans détail du serveur", async () => {
     invokeMock.mockResolvedValue(refusHttp(500, "détail interne du serveur"));
     inscrireEnfant();

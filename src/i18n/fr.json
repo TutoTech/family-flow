@@ -207,7 +207,8 @@
     "childFamilyCode": "Code du foyer",
     "childFamilyCodePlaceholder": "Ex : 3f9a1c07b2e4",
     "childNamePlaceholder": "Ton prénom",
-    "childNotFound": "Aucun enfant trouvé avec ce prénom dans ce foyer."
+    "childNotFound": "Aucun enfant trouvé avec ce prénom dans ce foyer.",
+    "tooManyAttempts": "Trop de tentatives. Réessaie dans 15 minutes."
   },
   "dashboard": {
     "parentTitle": "Tableau de bord Parent",
@@ -278,6 +279,8 @@
     "joinedDesc": "Vous avez rejoint \"{{name}}\".",
     "alreadyInFamily": "Vous faites déjà partie d'un foyer",
     "alreadyInFamilyDesc": "Votre compte est déjà rattaché à un foyer.",
+    "tooManyAttempts": "Trop de tentatives",
+    "tooManyAttemptsDesc": "Réessayez dans 15 minutes.",
     "childNameTaken": "Un enfant portant ce prénom existe déjà dans ce foyer.",
     "resetChildPassword": "Réinitialiser le mot de passe",
     "resetChildPasswordTitle": "Réinitialiser le mot de passe",

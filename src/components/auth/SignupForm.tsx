@@ -63,7 +63,9 @@ export default function SignupForm() {
 
       // Un refus de la fonction arrive en statut non 2xx : son code est alors dans le corps de l'erreur.
       const errorCode = data?.error ?? (await lireCodeErreurFonction(error));
-      if (errorCode === "invalid_invite_code") {
+      if (errorCode === "too_many_attempts") {
+        throw new Error(t("auth.tooManyAttempts"));
+      } else if (errorCode === "invalid_invite_code") {
         throw new Error(t("family.invalidCodeDesc"));
       } else if (errorCode === "name_already_taken") {
         throw new Error(t("family.childNameTaken"));
