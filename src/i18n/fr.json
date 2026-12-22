@@ -818,7 +818,11 @@
     "activationNoFamily": "Vous devez d'abord créer ou rejoindre une famille.",
     "orActivationCode": "ou utiliser un code d'activation",
     "featureRequiresPremium": "Cette fonctionnalité est réservée au Plan Famille.",
-    "premiumFeature": "Fonctionnalité Premium"
+    "premiumFeature": "Fonctionnalité Premium",
+    "startErrorUnauthorized": "Votre session a expiré. Reconnectez-vous pour continuer.",
+    "startErrorParentOnly": "Seul un parent peut souscrire au Plan Famille.",
+    "startErrorNotConfigured": "Le paiement est momentanément indisponible. Réessayez plus tard.",
+    "startErrorGeneric": "Impossible d'ouvrir la page de paiement. Réessayez dans quelques instants."
   },
   "avatar": {
     "title": "Modifier l'avatar",

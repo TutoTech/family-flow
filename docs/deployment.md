@@ -161,7 +161,9 @@ construction ; elles sont publiques par nature (ne jamais y mettre un secret ser
 **Supabase (serveur)** : tous les secrets (clés JWT, mot de passe Postgres, clés de chiffrement, SMTP, Stripe, VAPID,
 Google OAuth) sont dans le coffre **OpenBao** de server2 ; Coolify ne garde que des références vers le coffre. Ne
 jamais faire tourner (« rotation ») les clés JWT sans plan : toutes les sessions et la clé intégrée au frontend
-seraient invalidées.
+seraient invalidées. L'Edge Function `create-payment` lit l'identifiant du prix Stripe du Plan Famille dans la variable
+`STRIPE_PRICE_ID_FAMILY` : ce n'est pas un secret, mais elle est obligatoire (sans elle, la fonction répond
+`payment_not_configured` et aucun achat n'est possible).
 
 **Webhook Stripe** : l'Edge Function `stripe-webhook` (chemin `/functions/v1/stripe-webhook` du Supabase auto-hébergé)
 active le Plan Famille à la réception d'un paiement et le révoque sur remboursement total. Elle est appelée par Stripe

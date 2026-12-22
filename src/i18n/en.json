@@ -818,7 +818,11 @@
     "activationNoFamily": "You must first create or join a family.",
     "orActivationCode": "or use an activation code",
     "featureRequiresPremium": "This feature requires the Family Plan.",
-    "premiumFeature": "Premium Feature"
+    "premiumFeature": "Premium Feature",
+    "startErrorUnauthorized": "Your session has expired. Please sign in again to continue.",
+    "startErrorParentOnly": "Only a parent can subscribe to the Family Plan.",
+    "startErrorNotConfigured": "Payment is temporarily unavailable. Please try again later.",
+    "startErrorGeneric": "Unable to open the payment page. Please try again in a moment."
   },
   "avatar": {
     "title": "Edit Avatar",

@@ -20,7 +20,7 @@
 #                 aperçus locaux.
 #   connect-src : API Supabase (REST, Auth, Storage, Edge Functions) et Realtime en wss://, Sentry si configuré
 #                 (sans replay, donc aucun worker blob:).
-#   Stripe      : uniquement des liens de navigation vers buy.stripe.com, ni Stripe.js ni iframe : aucune directive.
+#   Stripe      : redirection (navigation) vers la page Checkout hébergée par Stripe, ni Stripe.js ni iframe : aucune directive.
 #   OAuth Google: navigation via Supabase, aucune directive.
 set -eu
 export LC_ALL=C

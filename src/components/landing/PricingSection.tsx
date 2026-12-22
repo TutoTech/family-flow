@@ -10,24 +10,22 @@ import { Button } from "@/components/ui/button";
 import { Check, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { cleErreurPaiement, lancerPaiementFamille } from "@/lib/paiementStripe";
 
 const PricingSection = () => {
   const { t } = useTranslation();
   const { session } = useAuth();
   const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
   const handleBuyFamily = async () => {
     if (!session) return;
     setLoading(true);
     try {
-      let url = "https://buy.stripe.com/28E7sN6566du5Ewgjw00000";
-      if (session.user?.email) {
-        url += `?prefilled_email=${encodeURIComponent(session.user.email)}&client_reference_id=${session.user.id}`;
-      } else if (session.user?.id) {
-        url += `?client_reference_id=${session.user.id}`;
-      }
-      window.location.href = url;
+      await lancerPaiementFamille();
+    } catch (err) {
+      toast({ title: t("common.error"), description: t(cleErreurPaiement(err)), variant: "destructive" });
     } finally {
       setLoading(false);
     }

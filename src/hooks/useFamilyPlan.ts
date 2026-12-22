@@ -7,6 +7,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { lancerPaiementFamille } from "@/lib/paiementStripe";
 
 export type FamilyPlan = "free" | "family";
 
@@ -62,16 +63,8 @@ export function useFamilyPlan() {
     }
   }, [user, fetchPlan]);
 
-  /** Lance le processus de paiement Stripe (ouvre un nouvel onglet) */
-  const startPayment = useCallback(async () => {
-    let url = "https://buy.stripe.com/28E7sN6566du5Ewgjw00000";
-    if (user?.email) {
-      url += `?prefilled_email=${encodeURIComponent(user.email)}&client_reference_id=${user.id}`;
-    } else if (user?.id) {
-      url += `?client_reference_id=${user.id}`;
-    }
-    window.location.href = url;
-  }, [user]);
+  /** Lance le paiement : redirige vers la session Stripe Checkout créée par le serveur, ou rejette avec une ErreurPaiement. */
+  const startPayment = useCallback(() => lancerPaiementFamille(), []);
 
   return { plan, loading, limits, startPayment, verifyPayment, refetch: fetchPlan };
 }
