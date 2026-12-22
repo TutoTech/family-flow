@@ -335,6 +335,8 @@
     "btnRejectTooltip": "Rejeter = aucun point attribué",
     "btnNotDone": "Pas fait = pénalité",
     "btnNotDoneTooltip": "Marquer comme non fait et appliquer la pénalité",
+    "notDoneAlreadyPenalized": "Pénalité déjà appliquée pour cette tâche",
+    "notDoneNotPending": "Cette tâche n'est plus à faire. La liste a été actualisée.",
     "btnReset": "Réinitialiser",
     "btnResetTooltip": "Remettre la tâche en attente",
     "btnViewPhoto": "Voir",

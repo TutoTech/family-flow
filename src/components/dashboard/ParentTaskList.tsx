@@ -101,10 +101,14 @@ export default function ParentTaskList() {
 
   const handleMarkNotDone = async (instanceId: string) => {
     try {
-      await markNotDone.mutateAsync(instanceId);
-      toast({ title: t("penalties.penaltyApplied") });
+      const penaliteCreee = await markNotDone.mutateAsync(instanceId);
+      // false : la base avait déjà pénalisé cette instance (double clic, autre parent, remise « à faire »).
+      toast({ title: penaliteCreee ? t("penalties.penaltyApplied") : t("taskList.notDoneAlreadyPenalized") });
     } catch (err) {
-      toast({ title: t("common.error"), description: getErrorMessage(err), variant: "destructive" });
+      const message = getErrorMessage(err);
+      // Code technique de la RPC : la tâche a changé d'état entre l'affichage et le clic.
+      const description = message.includes("task_not_pending") ? t("taskList.notDoneNotPending") : message;
+      toast({ title: t("common.error"), description, variant: "destructive" });
     }
   };
 

@@ -871,6 +871,10 @@ export type Database = {
           plan: string
         }[]
       }
+      marquer_tache_non_faite: {
+        Args: { _task_instance_id: string }
+        Returns: boolean
+      }
       update_all_streaks: { Args: never; Returns: undefined }
       update_child_task_color: {
         Args: { p_color: string; p_task_template_id: string }
