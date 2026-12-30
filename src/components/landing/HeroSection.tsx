@@ -20,8 +20,8 @@ const HeroSection = () => {
       <div className="container max-w-6xl mx-auto relative z-10">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div className="space-y-6 sm:space-y-8 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/20 text-accent-foreground font-body font-semibold text-sm animate-fade-up">
-              <Sparkles className="w-4 h-4 text-accent-foreground" />
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/20 text-accent-foreground classique:text-accent font-body font-semibold text-sm animate-fade-up">
+              <Sparkles className="w-4 h-4 text-accent-foreground classique:text-accent" />
               {t("hero.badge")}
             </div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold font-display text-foreground leading-tight animate-fade-up" style={{ animationDelay: "100ms" }}>

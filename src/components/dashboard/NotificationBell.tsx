@@ -62,7 +62,7 @@ function NotificationItem({
           )}
         </div>
         <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notification.body}</p>
-        <p className="text-xs text-muted-foreground/60 mt-1">
+        <p className="text-xs text-muted-foreground/60 classique:text-muted-foreground mt-1">
           {formatDistanceToNow(new Date(notification.created_at), {
             addSuffix: true,
             locale: dateFnsLocale,

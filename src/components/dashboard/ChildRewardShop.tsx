@@ -82,7 +82,7 @@ export default function ChildRewardShop() {
               {rewards.map((reward) => {
                 const canAfford = currentPoints >= reward.cost_points;
                 return (
-                  <div key={reward.id} className={`flex items-center gap-3 p-3 rounded-lg border ${canAfford ? "bg-card border-primary/20" : "bg-muted/30 opacity-70"}`}>
+                  <div key={reward.id} className={`flex items-center gap-3 p-3 rounded-lg border ${canAfford ? "bg-card border-primary/20" : "bg-muted/30 opacity-70 classique:opacity-100"}`}>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="flex-shrink-0">{reward.icon ?? "🎁"}</span>

@@ -298,7 +298,7 @@ export default function ParentTaskList() {
                         {tmpl?.requires_photo && <Camera className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
                       </div>
                       {childNameMap[task.assigned_to_user_id] && (
-                        <p className="text-xs text-primary/70 font-medium">{childNameMap[task.assigned_to_user_id]}</p>
+                        <p className="text-xs text-primary/70 classique:text-primary font-medium">{childNameMap[task.assigned_to_user_id]}</p>
                       )}
                       {tmpl?.description && <p className="text-xs text-muted-foreground break-words whitespace-normal mt-1 leading-tight">{tmpl.description}</p>}
                       <div className="flex items-center gap-2 mt-1">

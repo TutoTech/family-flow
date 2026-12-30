@@ -178,48 +178,52 @@
     --popover: 0 0% 100%;
     --popover-foreground: 220 30% 15%;
 
-    --primary: 16 85% 60%;
+    /* WORK-647 : teintes assombries pour que chaque texte sur fond plein
+       atteigne 4,5:1 (AA) sans changer les rôles ni les teintes. */
+    --primary: 16 85% 33%;
     --primary-foreground: 0 0% 100%;
     --primary-glow: 16 90% 68%;
 
-    --secondary: 172 45% 46%;
+    --secondary: 172 45% 24%;
     --secondary-foreground: 0 0% 100%;
 
     --muted: 30 30% 94%;
-    --muted-foreground: 220 15% 50%;
+    --muted-foreground: 220 15% 45%;
 
-    --accent: 45 95% 62%;
-    --accent-foreground: 30 60% 20%;
+    --accent: 45 95% 20%;
+    --accent-foreground: 0 0% 100%;
 
     /* En Classique, laiton et corail retombent sur l'accent jaune et le
-       primaire orange historiques : aucun changement visuel. */
-    --brass: 45 95% 62%;
-    --brass-foreground: 30 60% 20%;
+       primaire orange historiques : mêmes valeurs que l'accent pour rester AA. */
+    --brass: 45 95% 20%;
+    --brass-foreground: 0 0% 100%;
 
-    --spark: 16 85% 60%;
+    --spark: 16 85% 33%;
     --spark-foreground: 0 0% 100%;
 
-    /* Calés sur amber-500 / blue-500 utilisés jusqu'ici : no-op visuel */
-    --warning: 38 92% 50%;
+    --warning: 38 92% 23%;
     --warning-foreground: 0 0% 100%;
-    --info: 217 91% 60%;
+    --info: 217 91% 39%;
     --info-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 55%;
+    --destructive: 0 72% 41%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 55% 48%;
+    --success: 152 55% 23%;
     --success-foreground: 0 0% 100%;
 
     --border: 30 20% 90%;
     --input: 30 20% 90%;
-    --ring: 16 85% 60%;
+    --ring: 16 85% 33%;
 
     --radius: 0.75rem;
 
-    --gradient-hero: linear-gradient(135deg, hsl(16 85% 55%), hsl(0 72% 55%), hsl(340 70% 50%));
+    /* WORK-647 : arrêts de dégradé selon la palette arrêtée ; le texte blanc
+       (primary-foreground) y atteint ≥ 4,5:1 et chaque arrêt reste lisible
+       comme texte sur background/card. */
+    --gradient-hero: linear-gradient(135deg, hsl(16 85% 33%), hsl(0 72% 41%), hsl(340 70% 37%));
     --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(30 40% 97%));
-    --gradient-teal: linear-gradient(135deg, hsl(172 45% 46%), hsl(172 55% 56%));
+    --gradient-teal: linear-gradient(135deg, hsl(172 45% 24%), hsl(172 55% 24%));
 
     --shadow-soft: 0 4px 20px -4px hsl(16 85% 60% / 0.15);
     --shadow-card: 0 8px 30px -8px hsl(220 30% 15% / 0.08);
@@ -250,39 +254,41 @@
     --popover: 220 25% 12%;
     --popover-foreground: 30 20% 92%;
 
-    --primary: 16 85% 60%;
-    --primary-foreground: 0 0% 100%;
+    /* WORK-647 : en sombre, éclaircir les teintes et utiliser un foreground
+       encre sombre adapté au fond plein pour atteindre 4,5:1 (AA). */
+    --primary: 16 85% 65%;
+    --primary-foreground: 16 90% 10%;
     --primary-glow: 16 90% 68%;
 
-    --secondary: 172 45% 46%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 172 45% 57%;
+    --secondary-foreground: 172 90% 10%;
 
     --muted: 220 20% 18%;
     --muted-foreground: 220 15% 60%;
 
     --accent: 45 95% 62%;
-    --accent-foreground: 45 90% 85%;
+    --accent-foreground: 30 60% 20%;
 
     --brass: 45 95% 62%;
     --brass-foreground: 30 60% 20%;
 
-    --spark: 16 85% 60%;
-    --spark-foreground: 0 0% 100%;
+    --spark: 16 85% 65%;
+    --spark-foreground: 16 90% 10%;
 
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --info: 217 91% 60%;
-    --info-foreground: 0 0% 100%;
+    --warning-foreground: 38 90% 10%;
+    --info: 217 91% 71%;
+    --info-foreground: 217 90% 10%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 72% 73%;
+    --destructive-foreground: 0 90% 10%;
 
-    --success: 152 55% 48%;
-    --success-foreground: 0 0% 100%;
+    --success: 152 55% 51%;
+    --success-foreground: 152 90% 10%;
 
     --border: 220 20% 20%;
     --input: 220 20% 20%;
-    --ring: 16 85% 60%;
+    --ring: 16 85% 65%;
 
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
@@ -293,6 +299,10 @@
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
     --gradient-card: linear-gradient(180deg, hsl(220 25% 14%), hsl(220 25% 10%));
+    /* WORK-647 : dégradés du héro/teal explicités en sombre, éclaircis pour
+       rester lisibles (texte encre ou texte en dégradé ≥ 4,5:1). */
+    --gradient-hero: linear-gradient(135deg, hsl(16 85% 65%), hsl(0 72% 65%), hsl(340 70% 70%));
+    --gradient-teal: linear-gradient(135deg, hsl(172 45% 60%), hsl(172 55% 65%));
   }
 }
 

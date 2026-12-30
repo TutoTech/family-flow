@@ -72,7 +72,7 @@ const TestimonialsSection = () => {
           </p>
         </div>
 
-        <p className="text-xs text-muted-foreground/60 italic mt-2">
+        <p className="text-xs text-muted-foreground/60 classique:text-muted-foreground italic mt-2">
           {t("testimonials.disclaimer", "* Témoignages fictifs à titre illustratif.")}
         </p>
 
