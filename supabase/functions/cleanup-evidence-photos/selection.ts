@@ -50,6 +50,27 @@ export function trierPhotos(photos: PhotoExpiree[]): Tri {
   return tri;
 }
 
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** Gabarit d'écriture de l'application : <family_id>/<task_instance_id>/<fichier>, tous deux UUID. */
+const GABARIT_ORPHELIN = new RegExp(`^${UUID}/${UUID}/[^/]+$`, "i");
+
+/**
+ * Orphelins proposés par la base (list_orphan_evidence_objects) : seuls comptent les objets du gabarit
+ * exact `<uuid foyer>/<uuid tâche>/<fichier>`. Un ancien avatar (bucket task-evidence), un chemin court
+ * ou forgé n'est jamais supprimé par cette passe ; le filtre est refait ici pour ne jamais faire confiance
+ * au seul SQL (défense en profondeur, testé par Vitest).
+ */
+export function trierOrphelins(noms: (string | null | undefined)[]): string[] {
+  const retenus: string[] = [];
+  for (const brut of noms) {
+    const cle = cleNormalisee(brut ?? null);
+    if (cle && !cle.startsWith(PREFIXE_AVATARS) && GABARIT_ORPHELIN.test(cle)) {
+      retenus.push(cle);
+    }
+  }
+  return retenus;
+}
+
 /** Découpe une liste en lots (l'API Storage et les filtres « in » de PostgREST ont des limites de taille). */
 export function enLots<T>(elements: T[], taille: number): T[][] {
   if (taille < 1) throw new Error("taille de lot invalide");
