@@ -218,12 +218,12 @@
 
     --radius: 0.75rem;
 
-    /* WORK-647 : arrêts assombris par rapport à la palette indicative de la
-       spec (voir ADR de la PR) pour que le texte blanc et le texte en dégradé
-       (text-gradient-hero) atteignent tous deux 4,5:1. */
-    --gradient-hero: linear-gradient(135deg, hsl(16 85% 43%), hsl(0 72% 51%), hsl(340 70% 50%));
+    /* WORK-647 : arrêts de dégradé selon la palette arrêtée ; le texte blanc
+       (primary-foreground) y atteint ≥ 4,5:1 et chaque arrêt reste lisible
+       comme texte sur background/card. */
+    --gradient-hero: linear-gradient(135deg, hsl(16 85% 33%), hsl(0 72% 41%), hsl(340 70% 37%));
     --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(30 40% 97%));
-    --gradient-teal: linear-gradient(135deg, hsl(172 45% 34%), hsl(172 55% 32%));
+    --gradient-teal: linear-gradient(135deg, hsl(172 45% 24%), hsl(172 55% 24%));
 
     --shadow-soft: 0 4px 20px -4px hsl(16 85% 60% / 0.15);
     --shadow-card: 0 8px 30px -8px hsl(220 30% 15% / 0.08);
