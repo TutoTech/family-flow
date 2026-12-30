@@ -3,6 +3,7 @@ import {
   cleNormalisee,
   enLots,
   estAppelServiceRole,
+  trierOrphelins,
   trierPhotos,
 } from "../../supabase/functions/cleanup-evidence-photos/selection";
 
@@ -44,6 +45,31 @@ describe("purge des photos de preuve (Edge Function cleanup-evidence-photos)", (
     ]);
     expect(tri.fichiers).toEqual([]);
     expect(tri.lignesSeules).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
+  });
+
+  it("trie les orphelins : seuls les chemins du gabarit <uuid>/<uuid>/<fichier> sont proposés", () => {
+    const foyer = "a0000000-0000-4000-8000-00000000000a";
+    const tache = "a5000000-0000-4000-8000-0000000004a9";
+    const valide = `${foyer}/${tache}/1700000000.jpg`;
+    expect(trierOrphelins([valide])).toEqual([valide]);
+  });
+
+  it("ignore les chemins suspects sans jamais les proposer à la suppression", () => {
+    const foyer = "a0000000-0000-4000-8000-00000000000a";
+    const tache = "a5000000-0000-4000-8000-0000000004a9";
+    const valide = `${foyer}/${tache}/vieux.jpg`;
+    const suspects = [
+      "avatars/u.png",
+      "avatars/utilisateur.png",
+      `${foyer}/${tache}/../autre/x.jpg`,
+      `${foyer}/x.jpg`,
+      "tache-sans-foyer.jpg",
+      `${foyer}/${tache}/sous/dossier.jpg`,
+      `${foyer}/pas-un-uuid/1.jpg`,
+      null,
+    ];
+    expect(trierOrphelins([valide, ...suspects])).toEqual([valide]);
+    expect(trierOrphelins(suspects)).toEqual([]);
   });
 
   it("découpe en lots de taille fixe", () => {

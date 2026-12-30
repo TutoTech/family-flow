@@ -6,10 +6,11 @@
  * puis on efface les lignes de task_evidence_photos correspondantes.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { enLots, estAppelServiceRole, trierPhotos } from "./selection.ts";
+import { enLots, estAppelServiceRole, trierOrphelins, trierPhotos } from "./selection.ts";
 
 const BUCKET = "task-evidence";
 const PHOTOS_PAR_APPEL = 1000;
+const ORPHELINS_PAR_APPEL = 500;
 const TAILLE_LOT = 100;
 
 const json = (corps: unknown, status = 200) =>
@@ -76,7 +77,22 @@ Deno.serve(async (req) => {
       console.warn(`cleanup-evidence-photos : ${lignesSeules.length} ligne(s) à clé invalide effacée(s) sans toucher au stockage`);
     }
 
-    return json({ supprimees, lignes_seules: lignesSeules.length });
+    // Passe orphelins : objets du gabarit <foyer>/<tâche>/<fichier> créés il y a plus de 24 h et sans aucune
+    // ligne task_evidence_photos (téléversements abandonnés). On ne touche à aucune ligne : il n'y en a pas.
+    const { data: candidats, error: erreurOrphelins } = await supabase.rpc("list_orphan_evidence_objects", {
+      _limit: ORPHELINS_PAR_APPEL,
+    });
+    if (erreurOrphelins) throw erreurOrphelins;
+
+    const orphelins = trierOrphelins((candidats ?? []).map((o: { name: string }) => o.name));
+    let orphelinsSupprimes = 0;
+    for (const lot of enLots(orphelins, TAILLE_LOT)) {
+      const { error } = await supabase.storage.from(BUCKET).remove(lot);
+      if (error) throw error;
+      orphelinsSupprimes += lot.length;
+    }
+
+    return json({ supprimees, lignes_seules: lignesSeules.length, orphelins_supprimes: orphelinsSupprimes });
   } catch (err) {
     console.error("cleanup-evidence-photos :", err);
     return json({ error: "La purge des photos a échoué." }, 500);
