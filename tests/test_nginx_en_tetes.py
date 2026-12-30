@@ -27,7 +27,7 @@ NGINX_CONF = RACINE / "nginx.conf"
 DOCKERFILE = RACINE / "Dockerfile"
 INDEX_HTML = RACINE / "index.html"
 
-IMAGE_NGINX = "nginxinc/nginx-unprivileged:1.27-alpine"
+IMAGE_NGINX = "nginxinc/nginx-unprivileged:1.30-alpine"
 CHEMIN_SNIPPET = "/etc/nginx/snippets/en-tetes-securite.conf"
 SUPABASE_TEST = "https://supabase.example.test"
 DSN_TEST = "https://clepublique@o1.ingest.example.test/42"
@@ -159,6 +159,35 @@ class TestCoherenceDepot(unittest.TestCase):
         self.assertIn((generation.group(1), CHEMIN_SNIPPET), copies)
         inclusions = {ligne for ligne in lignes_utiles(NGINX_CONF) if ligne.startswith("include ")}
         self.assertEqual(inclusions, {f"include {CHEMIN_SNIPPET};"})
+
+    def test_dockerfile_maj_systeme_invalidee_par_app_version(self):
+        # L'étage Runtime doit remonter les paquets Alpine à chaque commit : une couche RUN contenant à la fois
+        # APP_VERSION (dont la valeur change à chaque construction) et « apk upgrade » est réexécutée par BuildKit.
+        # Le filtre est scopé sur l'étage Runtime pour qu'une future RUN de l'étage builder ne satisfasse pas le test.
+        etage_runtime = DOCKERFILE.read_text(encoding="utf-8").split("\nFROM ")[-1]
+        maj_systeme = [
+            ligne
+            for ligne in etage_runtime.splitlines()
+            if ligne.lstrip().startswith("RUN") and "APP_VERSION" in ligne and "apk upgrade --no-cache" in ligne
+        ]
+        self.assertTrue(maj_systeme, "L'étage Runtime doit appliquer « apk upgrade --no-cache » dans une couche "
+                                     "référençant APP_VERSION")
+
+    def test_dockerfile_revient_en_utilisateur_non_root(self):
+        # apk exige root : on bascule root pour la mise à jour puis on DOIT repasser en utilisateur non privilégié
+        # (101) avant les COPY, sinon l'image publiée tournerait en root.
+        etage_runtime = DOCKERFILE.read_text(encoding="utf-8").split("\nFROM ")[-1]
+        lignes = [ligne.strip() for ligne in etage_runtime.splitlines() if ligne.strip()]
+        utilisateurs = [ligne for ligne in lignes if ligne.upper().startswith("USER ")]
+        self.assertEqual(utilisateurs[0].upper(), "USER ROOT",
+                         "Une bascule temporaire « USER root » est attendue pour apk")
+        self.assertGreaterEqual(len(utilisateurs), 2, "Un « USER » non-root doit suivre le « USER root »")
+        final = utilisateurs[-1].split(None, 1)[1].strip()
+        self.assertNotIn(final.lower(), ("root", "0"), "L'image ne doit jamais s'exécuter en root")
+        # Le retour non-root doit précéder les COPY de l'étage Runtime.
+        premier_copy = next(i for i, ligne in enumerate(lignes) if ligne.upper().startswith("COPY "))
+        dernier_user = max(i for i, ligne in enumerate(lignes) if ligne.upper().startswith("USER "))
+        self.assertLess(dernier_user, premier_copy, "« USER » non-root doit précéder les COPY")
 
     def test_chaque_location_inclut_les_en_tetes(self):
         lignes = lignes_utiles(NGINX_CONF)

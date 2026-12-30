@@ -38,7 +38,19 @@ RUN --mount=type=secret,id=sentry_auth_token \
 RUN sh nginx/generer-en-tetes-securite.sh > /app/en-tetes-securite.conf
 
 # ---------- Runtime stage ----------
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.30-alpine
+
+# Correctifs Alpine appliqués à chaque construction : l'image de base n'est mise à jour qu'à ses publications,
+# donc on remonte les paquets système (libcrypto3, libssl3, brotli-libs, libexpat, libxml2, libpng, curl…)
+# dès la construction. La variable APP_VERSION (build-arg différent à chaque commit, transmis par image.yml)
+# est référencée dans la couche pour que BuildKit/GHA ne la reprenne pas du cache d'un commit précédent.
+ARG APP_VERSION=dev
+USER root
+RUN echo "APP_VERSION=${APP_VERSION}" && apk upgrade --no-cache
+# On repasse en utilisateur sans privilèges (101, uid « nginx » de l'image upstream) avant de copier les fichiers
+# et d'exécuter nginx : l'image publiée ne doit jamais tourner en root.
+USER 101
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/en-tetes-securite.conf /etc/nginx/snippets/en-tetes-securite.conf
