@@ -129,9 +129,9 @@ export default function ChildDashboard({ name }: Props) {
           {/* Série de jours consécutifs */}
           <Card className="shadow-card bg-accent/10 border-accent/20">
             <CardContent className="p-3 flex flex-col items-center justify-center text-center">
-              <Flame className="h-5 w-5 text-accent-foreground mb-1" />
-              <div className="text-xl font-bold text-accent-foreground font-data tabular-nums">{stats?.streak_days ?? 0}</div>
-              <p className="text-xs font-medium text-muted-foreground">{t("dashboard.streak")}</p>
+              <Flame className="h-5 w-5 text-accent-foreground classique:text-accent mb-1" />
+              <div className="text-xl font-bold text-accent-foreground classique:text-accent font-data tabular-nums">{stats?.streak_days ?? 0}</div>
+              <p className="text-xs font-medium text-muted-foreground classique:text-accent">{t("dashboard.streak")}</p>
             </CardContent>
           </Card>
         </div>
