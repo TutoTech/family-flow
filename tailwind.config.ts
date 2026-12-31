@@ -34,10 +34,14 @@ export default {
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
+          // WORK-648 : couleur de texte sur card, distincte de la surface `DEFAULT`.
+          text: "hsl(var(--secondary-text))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          // WORK-648 : couleur de texte sur card, distincte de la surface `DEFAULT`.
+          text: "hsl(var(--destructive-text))",
         },
         success: {
           DEFAULT: "hsl(var(--success))",

@@ -36,3 +36,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+
+# Artefacts de recette locale (captures et rapports Playwright), jamais versionnés
+artifacts/contrastes-maison-sombre/

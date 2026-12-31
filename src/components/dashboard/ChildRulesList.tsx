@@ -19,7 +19,7 @@ export default function ChildRulesList() {
   return (
     <Card id="section-rules" className="shadow-card border-destructive/20 bg-destructive/5">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg flex items-center gap-2 text-destructive">
+        <CardTitle className="text-lg flex items-center gap-2 text-destructive-text">
           <ShieldAlert className="h-5 w-5" />
           {t("childDashboard.houseRules")}
         </CardTitle>
@@ -44,11 +44,11 @@ export default function ChildRulesList() {
                   )}
                 </div>
                 <div className="flex flex-col gap-1 items-end flex-shrink-0">
-                  <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+                  <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
                     <Star className="h-3 w-3 mr-1" />-{rule.points_penalty}
                   </Badge>
                   {rule.wallet_penalty > 0 && (
-                    <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+                    <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
                       <Wallet className="h-3 w-3 mr-1" />-{rule.wallet_penalty}{currencySymbol}
                     </Badge>
                   )}

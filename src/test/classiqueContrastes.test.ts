@@ -218,3 +218,66 @@ describe("WORK-647 — contrastes du skin Classique (AA 4,5:1)", () => {
     expect(SOMBRE.has("--primary")).toBe(true);
   });
 });
+
+// WORK-648 : en Maison sombre, `text-destructive` et `text-secondary` servaient de
+// couleur de texte sur `card` (3,37:1 et 2,00:1). Plutôt que d'assombrir les fonds
+// (boutons, badges), deux jetons de texte dédiés séparent la couleur de texte de la
+// couleur de surface. Ce test vérifie les quatre skins, clair et sombre inclus.
+const SKINS: Array<[string, string, Map<string, string>]> = [
+  ["Maison clair", ":root", lireBloc(css, ":root")],
+  ["Maison sombre", ".dark", lireBloc(css, ".dark")],
+  ["Classique clair", '[data-skin="classique"]', CLAIR],
+  ["Classique sombre", '[data-skin="classique"].dark', SOMBRE],
+];
+
+// Valeurs exactes arrêtées par la spec ; un écart ici change le rendu validé.
+const VALEURS_ATTENDUES: Record<string, [string, string]> = {
+  "Maison clair": ["168 22% 38%", "4 60% 44%"],
+  "Maison sombre": ["168 20% 65%", "4 70% 68%"],
+  "Classique clair": ["172 45% 24%", "0 72% 41%"],
+  "Classique sombre": ["172 45% 57%", "0 72% 73%"],
+};
+
+const tailwind = readFileSync(resolve(__dirname, "../../tailwind.config.ts"), "utf8");
+
+describe("WORK-648 — jetons de texte dédiés (secondary-text / destructive-text)", () => {
+  it("jetons et mappings : les quatre skins portent les deux couleurs de texte", () => {
+    for (const [nom, , jetons] of SKINS) {
+      expect(jetons.get("--secondary-text"), nom).toBe(VALEURS_ATTENDUES[nom][0]);
+      expect(jetons.get("--destructive-text"), nom).toBe(VALEURS_ATTENDUES[nom][1]);
+    }
+    // Les classes Tailwind utiles doivent exister pour que les composants puissent
+    // remplacer `text-secondary` / `text-destructive` sans toucher aux fonds.
+    expect(tailwind).toMatch(/text:\s*"hsl\(var\(--secondary-text\)\)"/);
+    expect(tailwind).toMatch(/text:\s*"hsl\(var\(--destructive-text\)\)"/);
+  });
+
+  describe.each(SKINS)("Contrastes texte %s", (_nom, _selecteur, jetons) => {
+    const carte = hsl(jetons, "--card");
+    const mutedSurCarte = composer(hsl(jetons, "--muted"), carte, 0.5);
+    // `bg-destructive/5` n'ajoute que 5 % de rouge sur card (reste à ~95 % de card).
+    const destructiveSurCarte = composer(hsl(jetons, "--destructive"), carte, 0.05);
+
+    it("secondary-text sur card et muted/50 composé sur card", () => {
+      const texte = hsl(jetons, "--secondary-text");
+      expect(ratio(texte, carte)).toBeGreaterThanOrEqual(SEUIL);
+      expect(ratio(texte, mutedSurCarte)).toBeGreaterThanOrEqual(SEUIL);
+    });
+
+    it("destructive-text sur card, destructive/5 et muted/50 composés sur card", () => {
+      const texte = hsl(jetons, "--destructive-text");
+      expect(ratio(texte, carte)).toBeGreaterThanOrEqual(SEUIL);
+      expect(ratio(texte, destructiveSurCarte)).toBeGreaterThanOrEqual(SEUIL);
+      expect(ratio(texte, mutedSurCarte)).toBeGreaterThanOrEqual(SEUIL);
+    });
+
+    it("boutons inchangés : foreground sur secondary et destructive pleins", () => {
+      // Surveillance de non-régression : ces couples existaient déjà et ne doivent
+      // pas bouger avec l'ajout des jetons de texte.
+      expect(ratio(hsl(jetons, "--secondary-foreground"), hsl(jetons, "--secondary"))).toBeGreaterThanOrEqual(SEUIL);
+      expect(
+        ratio(hsl(jetons, "--destructive-foreground"), hsl(jetons, "--destructive")),
+      ).toBeGreaterThanOrEqual(SEUIL);
+    });
+  });
+});
