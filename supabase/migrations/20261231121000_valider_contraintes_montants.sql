@@ -2,6 +2,8 @@
 -- Chaque contrôle est en lecture seule ; une ligne violente fait échouer cette seule migration avant tout VALIDATE.
 -- La phase NOT VALID déjà appliquée continue alors de protéger les nouvelles écritures.
 
+set lock_timeout = '5s';
+
 DO $$
 BEGIN
   IF EXISTS (

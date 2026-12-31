@@ -5,6 +5,8 @@
 -- Verrous courts à l'ajout des contraintes ; retour arrière par nouvelle migration restaurant les fonctions
 -- de 20261222170000 et 20261217150000 puis retirant les quatre contraintes.
 
+set lock_timeout = '5s';
+
 ALTER TABLE public.penalties_log DROP CONSTRAINT IF EXISTS penalties_log_wallet_amount_fini;
 ALTER TABLE public.penalties_log
   ADD CONSTRAINT penalties_log_wallet_amount_fini
