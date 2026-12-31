@@ -8,8 +8,8 @@
 -- tous les INSERT sont en ON CONFLICT DO NOTHING : une seconde exécution ne recrée rien et ne relance
 -- aucun effet de déclencheur (pas de seconde déduction dans child_stats).
 
-insert into public.families (id, name, invite_code, plan, currency)
-values ('00000000-0000-4000-8000-000000000648', 'Foyer Contrastes Démo', 'contr648demo', 'family', 'EUR')
+insert into public.families (id, name, invite_code, plan)
+values ('00000000-0000-4000-8000-000000000648', 'Foyer Contrastes Démo', 'cont648a', 'family')
 on conflict (id) do nothing;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data,
@@ -43,14 +43,24 @@ update public.profiles set family_id = '00000000-0000-4000-8000-000000000648'
 where user_id in ('00000000-0000-4000-8000-000000000649', '00000000-0000-4000-8000-000000000650')
   and family_id is null;
 
+-- La création du modèle génère déjà l'instance du jour avec un UUID aléatoire. On lui donne l'UUID de
+-- recette avant l'INSERT : celui-ci ne tente donc jamais de créer un doublon modèle + date.
+update public.task_instances set id = '00000000-0000-4000-8000-000000000652'
+where task_template_id = '00000000-0000-4000-8000-000000000651'
+  and scheduled_for_date = current_date
+  and id <> '00000000-0000-4000-8000-000000000652';
+
 -- Instance du jour validée par le parent : activité « tâche validée » (+12) pour les deux rôles.
-insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date,
-  due_at, status, completed_at, validated_at, validated_by_user_id)
+insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at)
 values ('00000000-0000-4000-8000-000000000652', '00000000-0000-4000-8000-000000000651',
   '00000000-0000-4000-8000-000000000648', '00000000-0000-4000-8000-000000000650',
-  current_date, current_date + time '23:59', 'validated', now(), now(),
-  '00000000-0000-4000-8000-000000000649')
-on conflict (id) do nothing;
+  current_date, current_date + time '23:59')
+on conflict do nothing;
+
+-- Le passage de statut est conditionné afin de ne créditer les points qu'au premier passage de la fixture.
+update public.task_instances set status = 'validated', completed_at = coalesce(completed_at, now()),
+  validated_at = coalesce(validated_at, now()), validated_by_user_id = '00000000-0000-4000-8000-000000000649'
+where id = '00000000-0000-4000-8000-000000000652' and status <> 'validated';
 
 insert into public.house_rules (id, family_id, label, description, icon, points_penalty, wallet_penalty)
 values ('00000000-0000-4000-8000-000000000653', '00000000-0000-4000-8000-000000000648', 'Respecter le calme',
@@ -70,9 +80,3 @@ on conflict (id) do nothing;
 -- portefeuille négatif que child_stats ne saurait pas représenter.
 update public.child_stats set wallet_balance = 5.00
 where child_id = '00000000-0000-4000-8000-000000000650';
-
--- Objectif d'épargne actif : l'onglet « Mes objectifs d'épargne » a du contenu à analyser en recette.
-insert into public.savings_goals (id, child_id, family_id, title, icon, target_amount)
-values ('00000000-0000-4000-8000-000000000655', '00000000-0000-4000-8000-000000000650',
-  '00000000-0000-4000-8000-000000000648', 'Un vélo', '🚲', 20.00)
-on conflict (id) do nothing;

@@ -158,6 +158,7 @@ export default function ParentDashboard({ name }: Props) {
                       key={tab.id}
                       variant={isActive ? "default" : "outline"}
                       className={`gap-2 rounded-full whitespace-nowrap ${isActive ? "shadow-md" : "bg-background"}`}
+                      aria-pressed={isActive}
                       onClick={() => {
                         if (tab.id === "calendar") {
                           navigate("/calendar");

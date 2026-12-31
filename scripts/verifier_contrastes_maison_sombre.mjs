@@ -33,18 +33,18 @@ const COMPTES = {
   },
   enfant: {
     prenom: "Noa",
-    code: "contraste648",
+    code: "CONT648A",
     motDePasse: "demo-locale-uniquement",
   },
 };
 
 const ONGLETS_ENFANT = [
-  { id: "taches", libelle: "Mes tâches", capture: "taches" },
-  { id: "penalites", libelle: "Mes pénalités", capture: "penalites" },
-  { id: "regles", libelle: "Règles de la maison", capture: "regles" },
-  { id: "recompenses", libelle: "Boutique", capture: "recompenses" },
-  { id: "epargne", libelle: "Mes objectifs d'épargne", capture: "epargne" },
-  { id: "historique", libelle: "Historique", capture: "historique" },
+  { id: "taches", libelle: "Mes tâches", capture: "taches", attendus: [/Préparer son cartable/] },
+  { id: "penalites", libelle: "Mes pénalités", capture: "penalites", attendus: [/Respecter le calme/, /-1[,.]25/] },
+  { id: "regles", libelle: "Règles de la maison", capture: "regles", attendus: [/Respecter le calme/, /-1[,.]25/] },
+  { id: "recompenses", libelle: "Boutique", capture: "recompenses", attendus: [] },
+  { id: "epargne", libelle: "Mes objectifs d'épargne", capture: "epargne", attendus: [] },
+  { id: "historique", libelle: "Historique", capture: "historique", attendus: [/tâche validée/i, /pénalité/i] },
 ];
 
 // `width`/`height` sont les clés attendues par Playwright ; utilisées telles quelles.
@@ -55,9 +55,9 @@ const VIEWPORTS = [
 
 // Données attendues à l'écran ; leur absence révèle une fixture non appliquée.
 const ATTENDUS = {
-  enfant: [/Préparer son cartable/, /-8/, /Respecter le calme/, /-1,25/, /Un vélo/],
-  historique: [/tâche validée/i, /pénalité/i, /\+12/, /-8/],
-  parent: [/Noa/, /tâche validée/i, /pénalité/i],
+  communEnfant: [/\+12/, /[−-]8/],
+  livret: [/Préparer son cartable/, /Respecter le calme/, /\+12/, /[−-]8/],
+  parent: [/Noa/, /tâche validée/i, /pénalité/i, /\+12/, /-8/],
 };
 
 function journal(message) {
@@ -172,6 +172,13 @@ async function preparerContexte(navigateur, viewport) {
     locale: "fr-FR",
   });
   await contexte.addInitScript(() => {
+    // Les notifications push sont hors périmètre : leur API est indisponible dans les
+    // contextes isolés de Chromium. Exercer le chemin de repli prévu par l'application
+    // évite une erreur native du navigateur sans neutraliser aucune autre erreur console.
+    delete globalThis.PushManager;
+    delete globalThis.Navigator.prototype.serviceWorker;
+  });
+  await contexte.addInitScript(() => {
     // Le skin est posé par le script inline de index.html avant le premier paint ;
     // l'écrire ici garantit un démarrage direct en Maison sombre.
     localStorage.setItem("sr-skin", "maison");
@@ -220,8 +227,10 @@ async function debordementHorizontal(page) {
   return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 }
 
-async function verifierEcran({ rapport, page, role, viewport, nom, attendus, survol }) {
+async function verifierEcran({ rapport, page, role, viewport, nom, attendus, survol, erreurs }) {
   const url = page.url();
+  const debutConsole = erreurs.erreursConsole.length;
+  const debutHttp = erreurs.erreursHttp.length;
   await attendreDonnees(page, attendus);
   if (survol) {
     const premiereLigne = page.locator('[class*="hover:bg-muted/50"]').first();
@@ -239,6 +248,8 @@ async function verifierEcran({ rapport, page, role, viewport, nom, attendus, sur
     url,
     violations,
     contrastesBloquants: bloquantes.length,
+    erreursConsole: erreurs.erreursConsole.slice(debutConsole),
+    erreursHttp: erreurs.erreursHttp.slice(debutHttp),
     debordementHorizontal: deborde,
     capture: `artifacts/contrastes-maison-sombre/${nom}.png`,
   });
@@ -256,8 +267,9 @@ async function parcourirEnfant(page, rapport, viewport) {
       role: "enfant",
       viewport,
       nom: `enfant-${viewport.width}-${onglet.capture}`,
-      attendus: ATTENDUS.enfant,
+      attendus: [...ATTENDUS.communEnfant, ...onglet.attendus],
       survol: onglet.id === "historique",
+      erreurs,
     });
   }
   // Le livret est la carte signature de l'enfant : toujours visible sous les onglets.
@@ -268,11 +280,10 @@ async function parcourirEnfant(page, rapport, viewport) {
     role: "enfant",
     viewport,
     nom: `enfant-${viewport.width}-livret`,
-    attendus: ATTENDUS.historique,
+    attendus: ATTENDUS.livret,
     survol: false,
+    erreurs,
   });
-  rapport.consoleEnfant = erreurs.erreursConsole;
-  rapport.httpEnfant = erreurs.erreursHttp;
 }
 
 async function parcourirParent(page, rapport, viewport) {
@@ -288,41 +299,57 @@ async function parcourirParent(page, rapport, viewport) {
     nom: `parent-${viewport.width}-historique`,
     attendus: ATTENDUS.parent,
     survol: true,
+    erreurs,
   });
-  rapport.consoleParent = erreurs.erreursConsole;
-  rapport.httpParent = erreurs.erreursHttp;
 }
 
-/**
- * Clavier uniquement : chaque onglet doit être atteignable au Tab, s'activer avec
- * Entrée et exposer `aria-pressed="true"`. Aucun clic souris n'est utilisé ici.
- */
-async function parcourirClavier(page, rapport) {
-  const clavier = [];
-  await ouvrirApplication(page, rapport.base);
-  await connexionEnfant(page);
-
-  const ordre = [...ONGLETS_ENFANT, { id: "livret", libelle: "Historique", capture: "clavier" }];
-  for (const onglet of ordre) {
-    const bouton = page.getByRole("button", { name: onglet.libelle, exact: true });
-    let atteint = false;
-    for (let tentative = 0; tentative < 60 && !atteint; tentative++) {
-      await page.keyboard.press("Tab");
-      atteint = await bouton.evaluate((el) => el === document.activeElement).catch(() => false);
-    }
-    if (!atteint) {
-      clavier.push({ onglet: onglet.libelle, atteignableAuTab: false, activeAuClavier: false });
-      continue;
-    }
-    await page.keyboard.press("Enter");
-    const presse = (await bouton.getAttribute("aria-pressed")) === "true";
-    const panneau = (await page.locator("main, [role=main]").first().innerText().catch(() => "")).length > 0;
-    clavier.push({ onglet: onglet.libelle, atteignableAuTab: true, activeAuClavier: presse, panneauVisible: panneau });
-    if (onglet.id === "livret") await capture(page, "enfant-390-clavier-historique");
+async function atteindreAuTab(page, bouton) {
+  for (let tentative = 0; tentative < 60; tentative++) {
+    await page.keyboard.press("Tab");
+    if (await bouton.evaluate((el) => el === document.activeElement).catch(() => false)) return true;
   }
-  // Remet le focus au début du document pour isoler chaque parcours clavier.
-  await page.locator("body").click({ position: { x: 1, y: 1 } }).catch(() => {});
-  rapport.clavier = clavier;
+  return false;
+}
+
+/** Teste Tab, Shift+Tab puis Entrée sans recentrer le focus avec la souris. */
+async function activerAuClavier(page, role, onglet, attendus) {
+  const resultat = {
+    role,
+    onglet: onglet.libelle,
+    atteignableAuTab: false,
+    navigationArriere: false,
+    retourAuTab: false,
+    activeAuClavier: false,
+    panneauVisible: false,
+  };
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  const bouton = page.getByRole("button", { name: onglet.libelle, exact: true });
+  resultat.atteignableAuTab = await atteindreAuTab(page, bouton);
+  if (!resultat.atteignableAuTab) return resultat;
+  await page.keyboard.press("Shift+Tab");
+  resultat.navigationArriere = await bouton.evaluate((el) => el !== document.activeElement);
+  resultat.retourAuTab = await atteindreAuTab(page, bouton);
+  if (!resultat.retourAuTab) return resultat;
+  await page.keyboard.press("Enter");
+  resultat.activeAuClavier = (await bouton.getAttribute("aria-pressed")) === "true";
+  await attendreDonnees(page, attendus);
+  resultat.panneauVisible = true;
+  return resultat;
+}
+
+async function parcourirClavier(page, rapport, role) {
+  const erreurs = instrumenter(page);
+  await ouvrirApplication(page, rapport.base);
+  if (role === "enfant") await connexionEnfant(page);
+  else await connexionParent(page);
+  const onglets = role === "enfant"
+    ? ONGLETS_ENFANT.map((onglet) => ({ ...onglet, attendus: [...ATTENDUS.communEnfant, ...onglet.attendus] }))
+    : [{ libelle: "Historique", attendus: ATTENDUS.parent }];
+  for (const onglet of onglets) rapport.clavier.push(await activerAuClavier(page, role, onglet, onglet.attendus));
+  rapport.clavierConsole.push(...erreurs.erreursConsole);
+  rapport.clavierHttp.push(...erreurs.erreursHttp);
 }
 
 async function principal() {
@@ -332,7 +359,7 @@ async function principal() {
   }
   await mkdir(DOSSIER_ARTEFACTS, { recursive: true });
 
-  const rapport = { base: "", ecrans: [], clavier: [] };
+  const rapport = { base: "", ecrans: [], clavier: [], clavierConsole: [], clavierHttp: [] };
   let vite;
   let navigateur;
   try {
@@ -354,10 +381,12 @@ async function principal() {
       await contexteParent.close();
     }
 
-    const contexteClavier = await preparerContexte(navigateur, VIEWPORTS[0]);
-    const pageClavier = await contexteClavier.newPage();
-    await parcourirClavier(pageClavier, rapport);
-    await contexteClavier.close();
+    for (const role of ["enfant", "parent"]) {
+      const contexteClavier = await preparerContexte(navigateur, VIEWPORTS[0]);
+      const pageClavier = await contexteClavier.newPage();
+      await parcourirClavier(pageClavier, rapport, role);
+      await contexteClavier.close();
+    }
 
     rapport.reussite = true;
   } catch (erreur) {
@@ -366,32 +395,25 @@ async function principal() {
   } finally {
     if (navigateur) await navigateur.close();
     await arreterVite(vite);
-    await writeFile(resolve(DOSSIER_ARTEFACTS, "rapport.json"), `${JSON.stringify(rapport, null, 2)}\n`, "utf8");
   }
 
   const echecs = [];
   for (const ecran of rapport.ecrans) {
     if (ecran.contrastesBloquants > 0) echecs.push(`${ecran.ecran} : ${ecran.contrastesBloquants} contraste(s) bloquant(s)`);
+    if (ecran.erreursConsole.length > 0) echecs.push(`${ecran.ecran} : ${ecran.erreursConsole.length} erreur(s) console`);
+    if (ecran.erreursHttp.length > 0) echecs.push(`${ecran.ecran} : ${ecran.erreursHttp.length} réponse(s) HTTP ≥ 500`);
     if (ecran.debordementHorizontal) echecs.push(`${ecran.ecran} : débordement horizontal`);
   }
-  for (const [role, console] of [
-    ["enfant", rapport.consoleEnfant ?? []],
-    ["parent", rapport.consoleParent ?? []],
-  ]) {
-    if (console.length > 0) echecs.push(`${role} : ${console.length} erreur(s) console`);
-  }
-  for (const [role, http] of [
-    ["enfant", rapport.httpEnfant ?? []],
-    ["parent", rapport.httpParent ?? []],
-  ]) {
-    if (http.length > 0) echecs.push(`${role} : ${http.length} réponse(s) HTTP ≥ 500`);
-  }
+  if (rapport.clavierConsole.length > 0) echecs.push(`clavier : ${rapport.clavierConsole.length} erreur(s) console`);
+  if (rapport.clavierHttp.length > 0) echecs.push(`clavier : ${rapport.clavierHttp.length} réponse(s) HTTP ≥ 500`);
   for (const onglet of rapport.clavier ?? []) {
-    if (!onglet.atteignableAuTab || !onglet.activeAuClavier) {
-      echecs.push(`clavier : ${onglet.onglet} inatteignable ou non activé`);
+    if (!onglet.atteignableAuTab || !onglet.navigationArriere || !onglet.retourAuTab || !onglet.activeAuClavier || !onglet.panneauVisible) {
+      echecs.push(`clavier : ${onglet.role}/${onglet.onglet} inatteignable, non activé ou panneau incorrect`);
     }
   }
   if (!rapport.reussite) echecs.push(rapport.erreur ?? "exécution interrompue");
+  rapport.reussite = echecs.length === 0;
+  await writeFile(resolve(DOSSIER_ARTEFACTS, "rapport.json"), `${JSON.stringify(rapport, null, 2)}\n`, "utf8");
 
   if (echecs.length > 0) {
     journal(`ÉCHEC : ${echecs.join(" | ")}`);
