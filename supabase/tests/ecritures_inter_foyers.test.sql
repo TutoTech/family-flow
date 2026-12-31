@@ -45,7 +45,7 @@ from public.task_templates, unnest(array['a6', 'a7']) k where id = '70000000-000
 -- Instance existante du foyer A (…a5), cible des mises à jour inter-foyers.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a5000000-0000-4000-8000-0000000000a5', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
+   '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day');
 update public.child_stats set current_points = 100, wallet_balance = 0, total_points_earned = 0
   where child_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1');
 
@@ -101,10 +101,10 @@ select throws_ok($$insert into public.penalties_log (family_id, child_id, rule_i
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', null, '00000000-0000-4000-8000-0000000000a1')$$,
   '42501', null, 'CA-11 : pénalité personnalisée (sans règle) vers l''enfant d''un autre foyer refusée');
 select throws_ok($$insert into public.task_instances (task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at)
-  values ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', current_date, now())$$,
+  values ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Europe/Paris')::date, now())$$,
   '42501', null, 'CA-04 : tâche assignée à l''enfant d''un autre foyer refusée');
 select throws_ok($$insert into public.task_instances (task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at)
-  values ('70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', current_date, now())$$,
+  values ('70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date, now())$$,
   '42501', null, 'CA-12 : tâche issue d''un modèle d''un autre foyer refusée');
 select throws_ok($$insert into public.reward_redemptions (reward_id, child_id)
   values ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1')$$,
@@ -166,7 +166,7 @@ select is((select count(*) from public.reward_redemptions where reward_id in ('f
 -- Ligne source incohérente (instance du foyer A assignée à l'enfant B) créée par le propriétaire : l'enfant B ne peut pas la déplacer.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a6000000-0000-4000-8000-0000000000a6', '71000000-0000-4000-8000-0000000000a6', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day');
+   '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day');
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","session_id":"s-test"}', true);
 select is(pg_temp.try_exec($$update public.task_instances set family_id = 'b0000000-0000-4000-8000-00000000000b',
   task_template_id = '70000000-0000-4000-8000-000000000072' where id = 'a6000000-0000-4000-8000-0000000000a6'$$),
@@ -198,9 +198,9 @@ reset role;
 -- Instances incohérentes créées par le propriétaire pour tester la validation sous service_role.
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
   ('a7000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
+   '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day'),
   ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a',
-   '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
+   '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day');
 set local role service_role;
 select throws_ok($$update public.task_instances set status = 'validated' where id = 'a7000000-0000-4000-8000-0000000000a7'$$,
   '42501', 'cross_family_task_forbidden', 'CA-16 : validation d''une tâche assignée hors foyer refusée');
@@ -226,7 +226,7 @@ select lives_ok($$insert into public.penalties_log (family_id, child_id, rule_id
   'CA-07 : pénalité personnalisée sans règle');
 select lives_ok($$insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at)
   values ('a9000000-0000-4000-8000-0000000000a9', '70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a',
-  '00000000-0000-4000-8000-0000000000c1', current_date + 1, now() + interval '2 days')$$, 'CA-07 : tâche du foyer A pour l''enfant A');
+  '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date + 1, now() + interval '2 days')$$, 'CA-07 : tâche du foyer A pour l''enfant A');
 select lives_ok($$insert into public.reward_redemptions (id, reward_id, child_id)
   values ('c4000000-0000-4000-8000-0000000000c4', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$,
   'CA-07 : demande par le parent pour l''enfant A');
@@ -259,8 +259,8 @@ insert into public.penalties_log (id, family_id, child_id, rule_id, logged_by_pa
   ('d2000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', null, '00000000-0000-4000-8000-0000000000a1'),
   ('d2000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', null, '00000000-0000-4000-8000-0000000000a1');
 insert into public.task_instances (id, task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at) values
-  ('a7000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', current_date, now() + interval '1 day'),
-  ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', current_date, now() + interval '1 day');
+  ('a7000000-0000-4000-8000-0000000000a7', '71000000-0000-4000-8000-0000000000a7', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000d1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day'),
+  ('a8000000-0000-4000-8000-0000000000a8', '70000000-0000-4000-8000-000000000072', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date, now() + interval '1 day');
 insert into public.reward_redemptions (id, reward_id, child_id) values
   ('c3000000-0000-4000-8000-0000000000c3', 'f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000d1'),
   ('c5000000-0000-4000-8000-0000000000c5', 'f0000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000c1');
@@ -346,7 +346,7 @@ select throws_ok($$insert into public.penalties_log (family_id, child_id, rule_i
   values ('a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', 'e0000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1')$$,
   '42501', null, 'CA-08 : insertion anonyme refusée sur penalties_log');
 select throws_ok($$insert into public.task_instances (task_template_id, family_id, assigned_to_user_id, scheduled_for_date, due_at)
-  values ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', current_date, now())$$,
+  values ('70000000-0000-4000-8000-000000000071', 'a0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000c1', (now() at time zone 'Europe/Paris')::date, now())$$,
   '42501', null, 'CA-08 : insertion anonyme refusée sur task_instances');
 select throws_ok($$insert into public.reward_redemptions (reward_id, child_id)
   values ('f0000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$,
