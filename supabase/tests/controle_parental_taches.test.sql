@@ -127,7 +127,9 @@ select throws_ok($$update public.task_instances set validated_by_user_id = '0000
   '42501', 'task_instance_forbidden', 'CA-02 : validated_by_user_id protégé');
 select throws_ok($$update public.task_instances set validated_at = now() where id = 'a5000000-0000-4000-8000-000000000002'$$,
   '42501', 'task_instance_forbidden', 'CA-02 : validated_at protégé');
-select throws_ok($$update public.task_instances set scheduled_for_date = current_date + 1 where id = 'a5000000-0000-4000-8000-000000000002'$$,
+-- Nouvelle valeur calculée en jour local du foyer : elle diffère toujours du jour local stocké par la fixture,
+-- y compris entre minuit UTC et minuit de Paris, donc la garde task_instance_forbidden est bien déclenchée.
+select throws_ok($$update public.task_instances set scheduled_for_date = (now() at time zone 'Europe/Paris')::date + 1 where id = 'a5000000-0000-4000-8000-000000000002'$$,
   '42501', 'task_instance_forbidden', 'CA-02 : scheduled_for_date protégé');
 select throws_ok($$update public.task_instances set due_at = now() + interval '9 days' where id = 'a5000000-0000-4000-8000-000000000002'$$,
   '42501', 'task_instance_forbidden', 'CA-02 : due_at protégé');
