@@ -34,7 +34,8 @@
     "actionsFor": "Actions pour « {{title}} »",
     "retry": "Réessayer",
     "close": "Fermer",
-    "serverUpdating": "Une mise à jour du serveur est en cours. Réessayez dans quelques minutes."
+    "serverUpdating": "Une mise à jour du serveur est en cours. Réessayez dans quelques minutes.",
+    "success": "Succès"
   },
   "nav": {
     "features": "Fonctionnalités",
@@ -697,7 +698,8 @@
       "generic": "Une erreur est survenue. Vérifiez votre connexion et réessayez : la suppression reprendra là où elle s'est arrêtée."
     },
     "typeConfirm": "Tapez SUPPRIMER pour confirmer",
-    "confirmWord": "SUPPRIMER"
+    "confirmWord": "SUPPRIMER",
+    "retentionDaysHint": "Entre 1 et 30 jours. Les photos sont supprimées automatiquement après expiration."
   },
   "level": {
     "title": "Mon niveau",
@@ -927,5 +929,34 @@
     "description": "L'application a rencontré une erreur inattendue. Rechargez la page pour continuer.",
     "reload": "Recharger",
     "reloading": "Mise à jour de l'application…"
+  },
+  "faq": {
+    "badge": "FAQ",
+    "title": "Questions fréquentes",
+    "subtitle": "Tout ce que vous devez savoir sur Stop Repeat.",
+    "q1": "À partir de quel âge mes enfants peuvent-ils utiliser Stop Repeat ?",
+    "a1": "L'application est conçue pour être utilisable dès l'âge de 6 ans. L'interface enfant est très visuelle, avec des icônes et des couleurs qui ne nécessitent pas de savoir parfaitement lire.",
+    "q2": "Est-ce que je peux personnaliser les règles et les récompenses ?",
+    "a2": "Absolument ! Chaque famille est unique. Vous pouvez créer vos propres tâches, définir le nombre de points qu'elles rapportent, et imaginer les récompenses qui motiveront vos enfants.",
+    "q3": "Comment fonctionne le système de points ?",
+    "a3": "Les enfants gagnent des points en complétant leurs tâches quotidiennes. Ils peuvent ensuite dépenser ces points dans la boutique de récompenses de la famille pour obtenir ce que vous avez configuré (temps d'écran, argent de poche, sortie, etc.).",
+    "q4": "L'application est-elle sécurisée ?",
+    "a4": "Oui, la sécurité et la confidentialité sont nos priorités. Les enfants se connectent via un code PIN sur un espace restreint qui leur est dédié, sans accès aux paramètres ou à internet. Seuls les parents ont le contrôle total du compte familial.",
+    "q5": "Puis-je gérer plusieurs enfants avec un seul compte ?",
+    "a5": "Bien sûr ! Un compte famille peut inclure autant d'enfants que nécessaire. Chaque enfant aura son propre profil, ses propres tâches, et son propre suivi de points. C'est idéal pour coordonner toute la famille.",
+    "q6": "L'application fonctionne-t-elle hors ligne ?",
+    "a6": "Les tâches peuvent être marquées comme terminées même sans connexion internet. Les données seront automatiquement synchronisées dès que l'appareil se reconnecte. Cependant, certaines fonctionnalités comme la boutique de récompenses nécessitent une connexion.",
+    "q7": "Avez-vous des conseils pour motiver mon enfant ?",
+    "a7": "Commencez avec des tâches simples et des récompenses attrayantes. Célébrez les progrès même minimes. L'aspect visuel et ludique de l'application (badges, niveaux, statistiques) est conçu pour encourager l'engagement. Impliquez votre enfant dans le choix des récompenses pour plus de motivation.",
+    "q8": "Les données de ma famille sont-elles sécurisées ?",
+    "a8": "Absolument. Toutes les données sont chiffrées et stockées de manière sécurisée. Nous ne partageons jamais vos informations avec des tiers. Vous pouvez également exporter ou supprimer vos données à tout moment depuis les paramètres du compte.",
+    "q9": "Sur quels appareils puis-je utiliser Stop Repeat ?",
+    "a9": "Stop Repeat fonctionne sur tous les appareils modernes : smartphones iOS et Android, tablettes, et ordinateurs via navigateur web. Vos données sont synchronisées automatiquement entre tous vos appareils.",
+    "q10": "Que faire si mon enfant oublie son code PIN ?",
+    "a10": "En tant que parent, vous pouvez réinitialiser le code PIN de n'importe quel enfant depuis l'interface parentale. Votre compte parent reste toujours le compte maître avec tous les droits d'administration.",
+    "q11": "Quelle est la différence entre la version gratuite et Famille ?",
+    "a11": "La version gratuite permet de gérer 1 enfant avec 1 parent et donne accès aux fonctionnalités de base (tâches, points, récompenses). La version Famille (10€ en achat unique) déverrouille la gestion d'enfants illimités et jusqu'à 2 parents, les objectifs d'épargne, le calendrier familial, les statistiques avancées, et les futures fonctionnalités.",
+    "q12": "Comment fonctionnent les notifications ?",
+    "a12": "Vous recevez des notifications pour les événements importants : tâches complétées, demandes de récompenses, rappels de tâches en retard, etc. Vous pouvez personnaliser vos préférences de notification dans les paramètres de l'application."
   }
 }
