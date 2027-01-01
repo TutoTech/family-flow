@@ -12,7 +12,7 @@ const PrivacyPolicy = () => {
           {t("common.back")}
         </Link>
         <h1 className="text-3xl font-extrabold font-display text-foreground mb-2">{t("legal.privacyTitle")}</h1>
-        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour&nbsp;: 22/12/2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Dernière mise à jour&nbsp;: 01/01/2027</p>
 
         <div className="space-y-8 text-foreground font-body leading-relaxed">
           <section>
@@ -27,7 +27,7 @@ const PrivacyPolicy = () => {
             <p>Dans le cadre de l'utilisation de Stop Repeat, nous collectons les catégories de données suivantes :</p>
             <ul className="list-disc pl-6 space-y-2 mt-3">
               <li><strong>Données d'identification</strong> : nom, prénom, adresse email, mot de passe (chiffré).</li>
-              <li><strong>Données de profil</strong> : rôle (parent/enfant), avatar, appartenance à un foyer familial.</li>
+              <li><strong>Données de profil</strong> : rôle (parent/enfant), avatar, langue d'affichage, appartenance à un foyer familial.</li>
               <li><strong>Données d'usage</strong> : tâches créées, tâches complétées, points gagnés, récompenses échangées, pénalités appliquées, séries (streaks), statistiques de progression.</li>
               <li><strong>Photos de preuve</strong> : images téléchargées par les enfants pour valider l'accomplissement d'une tâche.</li>
               <li><strong>Données techniques</strong> : adresse IP, type de navigateur, système d'exploitation, jetons de notification push.</li>

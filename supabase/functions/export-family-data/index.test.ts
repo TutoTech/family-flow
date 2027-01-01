@@ -61,8 +61,8 @@ class Monde {
     const ajouter = (table: string, ligne: Ligne) => this.table(table).push(ligne);
     ajouter("families", { id: foyer, name: `Foyer ${tag}`, invite_code: `CODE-${tag}`, plan: "free", stripe_payment_id: null, created_at: "2026-01-01", updated_at: "2026-01-02", deletion_started_at: null });
     ajouter("family_settings", { id: `fs-${tag}`, family_id: foyer, currency: "EUR" });
-    ajouter("profiles", { id: `pr-${tag}-p`, user_id: parent, family_id: foyer, name: `Parent ${tag}`, avatar_url: null, is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01", pin_code_hash: PIN_HASH });
-    ajouter("profiles", { id: `pr-${tag}-c`, user_id: enfant, family_id: foyer, name: `Enfant ${tag}`, avatar_url: null, is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01", pin_code_hash: null });
+    ajouter("profiles", { id: `pr-${tag}-p`, user_id: parent, family_id: foyer, name: `Parent ${tag}`, locale: "fr", avatar_url: null, is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01", pin_code_hash: PIN_HASH });
+    ajouter("profiles", { id: `pr-${tag}-c`, user_id: enfant, family_id: foyer, name: `Enfant ${tag}`, locale: "en", avatar_url: null, is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01", pin_code_hash: null });
     ajouter("user_roles", { id: `ur-${tag}-p`, user_id: parent, role: "parent" });
     ajouter("user_roles", { id: `ur-${tag}-c`, user_id: enfant, role: "child" });
     ajouter("task_templates", { id: `tt-${tag}`, family_id: foyer, title: `Modèle ${tag}` });
@@ -248,6 +248,11 @@ Deno.test("export_nominal_foyer_a", async () => {
   assertEquals(Object.keys(data), TABLES_EXPORTEES, "exactement les 15 tables");
   for (const table of TABLES_EXPORTEES) assert(data[table].length >= 1, `${table} est renseignée`);
   assertEquals(data.profiles.map((p) => p.user_id).sort(), [PA, CA].sort());
+  assertEquals(data.profiles.map((p) => p.locale).sort(), ["en", "fr"], "CA-30 : la langue de chaque membre est exportée");
+  // La doublure renvoie toutes les colonnes : seul le select prouve que la base les fournira.
+  const selectProfils = (monde.selects.get("profiles") ?? []).find((c) => c.includes("avatar_url")) ?? "";
+  assert(selectProfils.split(", ").includes("locale"), "CA-30 : locale est demandée à la base");
+  assert(!JSON.stringify(data.profiles).includes("pin_code_hash"), "CA-30 : le hash du PIN reste absent");
   assertEquals(data.notifications.map((n) => n.user_id).sort(), [PA, CA].sort(), "notifications des enfants incluses");
   assertEquals(data.reward_redemptions.map((r) => r.id), ["rd-A"]);
   assertEquals(data.user_roles.map((r) => r.role).sort(), ["child", "parent"]);

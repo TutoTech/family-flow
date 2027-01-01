@@ -36,9 +36,12 @@ describe("PrivacyPolicy (/confidentialite)", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
     const texte = main.textContent ?? "";
-    expect(texte).toContain("Dernière mise à jour\u00A0: 22/12/2026");
+    expect(texte).toContain("Dernière mise à jour\u00A0: 01/01/2027");
     expect(texte).not.toContain("[JJ/MM/AAAA]");
     expect(texte).not.toContain("[30]");
+
+    // CA-31 : section 2, la langue d'affichage est une donnée de profil.
+    expect(texte).toMatch(/2\. Données collectées.*Données de profil.*avatar, langue d'affichage, appartenance.*3\. Finalités/s);
 
     // Section 8 : durées de conservation exactes et préservation des soldes/tirelires/badges.
     expect(texte).toMatch(/Photos de preuve.*7 jours par défaut.*1 à 30 jours/s);

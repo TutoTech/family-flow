@@ -14,6 +14,7 @@ import { SkinProvider } from "@/hooks/useSkin";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProfileSwitchProvider } from "@/hooks/useProfileSwitch";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import LocaleSync from "@/components/LocaleSync";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 
 /*
@@ -61,6 +62,7 @@ const App = () => (
         <BrowserRouter>
           {/* Fournisseur d'authentification (session, profil, rôle) */}
           <AuthProvider>
+            <LocaleSync />
             {/* Permet aux parents de visualiser le dashboard d'un enfant */}
             <ProfileSwitchProvider>
             <Suspense fallback={<PageLoader />}>
