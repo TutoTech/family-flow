@@ -60,7 +60,7 @@ export const MAX_PAGES = 50;
 
 const FAMILY_COLUMNS = "id, name, invite_code, plan, stripe_payment_id, created_at, updated_at, deletion_started_at";
 // Liste explicite : un `*` ferait fuir pin_code_hash dès qu'une colonne sensible serait ajoutée.
-const PROFILE_COLUMNS = "id, user_id, family_id, name, avatar_url, is_active, created_at, updated_at";
+const PROFILE_COLUMNS = "id, user_id, family_id, name, avatar_url, is_active, locale, created_at, updated_at";
 const ROLE_COLUMNS = "id, user_id, role";
 
 class ExportError extends Error {}

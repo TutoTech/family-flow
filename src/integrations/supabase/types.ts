@@ -413,6 +413,7 @@ export type Database = {
           family_id: string | null
           id: string
           is_active: boolean
+          locale: string | null
           name: string
           pin_code_hash: string | null
           updated_at: string
@@ -424,6 +425,7 @@ export type Database = {
           family_id?: string | null
           id?: string
           is_active?: boolean
+          locale?: string | null
           name: string
           pin_code_hash?: string | null
           updated_at?: string
@@ -435,6 +437,7 @@ export type Database = {
           family_id?: string | null
           id?: string
           is_active?: boolean
+          locale?: string | null
           name?: string
           pin_code_hash?: string | null
           updated_at?: string
@@ -881,6 +884,7 @@ export type Database = {
       regenerate_family_invite_code: { Args: never; Returns: string }
       revoke_child_mode: { Args: never; Returns: undefined }
       revoke_parent_pin_proof: { Args: never; Returns: undefined }
+      set_my_locale: { Args: { _locale: string }; Returns: undefined }
       set_parent_pin: {
         Args: { _new: string; _old: string | null }
         Returns: string
