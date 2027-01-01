@@ -34,7 +34,8 @@
     "actionsFor": "Actions for “{{title}}”",
     "retry": "Retry",
     "close": "Close",
-    "serverUpdating": "A server update is in progress. Please try again in a few minutes."
+    "serverUpdating": "A server update is in progress. Please try again in a few minutes.",
+    "success": "Success"
   },
   "nav": {
     "features": "Features",
@@ -697,7 +698,8 @@
       "generic": "Something went wrong. Check your connection and try again: the deletion will resume where it stopped."
     },
     "typeConfirm": "Type DELETE to confirm",
-    "confirmWord": "DELETE"
+    "confirmWord": "DELETE",
+    "retentionDaysHint": "Between 1 and 30 days. Photos are deleted automatically once they expire."
   },
   "level": {
     "title": "My Level",
@@ -927,5 +929,34 @@
     "description": "The app ran into an unexpected error. Reload the page to continue.",
     "reload": "Reload",
     "reloading": "Updating the app…"
+  },
+  "faq": {
+    "badge": "FAQ",
+    "title": "Frequently asked questions",
+    "subtitle": "Everything you need to know about Stop Repeat.",
+    "q1": "From what age can my children use Stop Repeat?",
+    "a1": "The app is designed to be used from the age of 6. The child interface is very visual, with icons and colours that don't require perfect reading skills.",
+    "q2": "Can I customise the rules and rewards?",
+    "a2": "Absolutely! Every family is unique. You can create your own tasks, set how many points they earn, and come up with the rewards that will motivate your children.",
+    "q3": "How does the points system work?",
+    "a3": "Children earn points by completing their daily tasks. They can then spend these points in the family reward shop to get whatever you have set up (screen time, pocket money, an outing, etc.).",
+    "q4": "Is the app secure?",
+    "a4": "Yes, security and privacy are our priorities. Children sign in with a PIN code to a restricted area of their own, with no access to settings or the internet. Only parents have full control of the family account.",
+    "q5": "Can I manage several children with a single account?",
+    "a5": "Of course! A family account can include as many children as you need. Each child has their own profile, their own tasks and their own points tracking. It's ideal for coordinating the whole family.",
+    "q6": "Does the app work offline?",
+    "a6": "Tasks can be marked as completed even without an internet connection. Data is synchronised automatically as soon as the device reconnects. However, some features such as the reward shop require a connection.",
+    "q7": "Do you have any tips for motivating my child?",
+    "a7": "Start with simple tasks and attractive rewards. Celebrate progress, however small. The app's visual and playful side (badges, levels, statistics) is designed to encourage engagement. Involve your child in choosing the rewards for even more motivation.",
+    "q8": "Is my family's data secure?",
+    "a8": "Absolutely. All data is encrypted and stored securely. We never share your information with third parties. You can also export or delete your data at any time from the account settings.",
+    "q9": "Which devices can I use Stop Repeat on?",
+    "a9": "Stop Repeat works on all modern devices: iOS and Android smartphones, tablets, and computers through a web browser. Your data is synchronised automatically across all your devices.",
+    "q10": "What if my child forgets their PIN code?",
+    "a10": "As a parent, you can reset any child's PIN code from the parent interface. Your parent account always remains the master account with full administration rights.",
+    "q11": "What is the difference between the free and Family versions?",
+    "a11": "The free version lets you manage 1 child with 1 parent and gives access to the basic features (tasks, points, rewards). The Family version (€10, one-time purchase) unlocks unlimited children and up to 2 parents, savings goals, the family calendar, advanced statistics, and future features.",
+    "q12": "How do notifications work?",
+    "a12": "You receive notifications for important events: completed tasks, reward requests, overdue task reminders, etc. You can customise your notification preferences in the app settings."
   }
 }
