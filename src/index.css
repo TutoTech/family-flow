@@ -200,7 +200,9 @@
     --secondary-text: 172 45% 24%;
 
     --muted: 30 30% 94%;
-    --muted-foreground: 220 15% 45%;
+    /* WORK-576 : assombri pour rester lisible sur les cartes de tâche colorées,
+       le compteur des filtres et le jour courant du calendrier. */
+    --muted-foreground: 220 15% 40%;
 
     --accent: 45 95% 20%;
     --accent-foreground: 0 0% 100%;
@@ -280,7 +282,9 @@
     --secondary-text: 172 45% 57%;
 
     --muted: 220 20% 18%;
-    --muted-foreground: 220 15% 60%;
+    /* WORK-576 : éclairci pour rester lisible sur les cartes de tâche colorées,
+       le compteur des filtres et le jour courant du calendrier. */
+    --muted-foreground: 220 15% 65%;
 
     --accent: 45 95% 62%;
     --accent-foreground: 30 60% 20%;

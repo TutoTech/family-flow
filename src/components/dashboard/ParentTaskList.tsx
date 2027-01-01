@@ -214,7 +214,7 @@ export default function ParentTaskList() {
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                   <Select value={childFilter} onValueChange={setChildFilter}>
-                    <SelectTrigger className="h-8 w-auto min-w-[140px] text-xs">
+                    <SelectTrigger className="h-8 w-auto min-w-[140px] text-xs" aria-label={t("common.filterByChild")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -1,5 +1,6 @@
 {
   "common": {
+    "filterByChild": "Filtrer par enfant",
     "cancel": "Annuler",
     "save": "Sauvegarder",
     "saving": "Sauvegarde…",
@@ -535,6 +536,7 @@
     "addRule": "Ajouter une règle"
   },
   "activity": {
+    "filterByType": "Filtrer par type d'activité",
     "title": "Historique des activités",
     "taskValidated": "Tâche validée",
     "reward": "Récompense",

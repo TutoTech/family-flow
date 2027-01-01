@@ -54,7 +54,7 @@ export default function StatsCharts() {
           </div>
           {children.length > 0 && (
             <Select value={selectedChild} onValueChange={setSelectedChild}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-44" aria-label={t("common.filterByChild")}>
                 <Users className="h-4 w-4 mr-1 text-muted-foreground" />
                 <SelectValue />
               </SelectTrigger>

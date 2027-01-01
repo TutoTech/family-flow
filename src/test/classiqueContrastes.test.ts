@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
+import { TASK_COLORS } from "@/utils/taskColors";
 
 // WORK-647 : garantit que les jetons du skin Classique (clair et sombre)
 // atteignent tous un contraste WCAG AA de 4,5:1 minimum, en lisant directement
@@ -279,5 +281,62 @@ describe("WORK-648 — jetons de texte dédiés (secondary-text / destructive-te
         ratio(hsl(jetons, "--destructive-foreground"), hsl(jetons, "--destructive")),
       ).toBeGreaterThanOrEqual(SEUIL);
     });
+  });
+});
+
+// WORK-576 : le texte secondaire est aussi posé sur des fonds que les tests précédents
+// ne couvraient pas (cartes de tâche colorées, compteur des filtres, jour courant).
+const MODES_576: Array<[string, Map<string, string>]> = [
+  ["clair", CLAIR],
+  ["sombre", SOMBRE],
+];
+
+// « bg-red-100 » → teinte Tailwind, avec son opacité éventuelle (« /40 »).
+function teinte(classe: string): { rgb: Rgb; alpha: number } {
+  const m = /bg-([a-z]+)-(\d+)(?:\/(\d+))?$/.exec(classe);
+  if (!m) throw new Error(`Classe de fond inattendue : ${classe}`);
+  const [, nom, niveau, opacite] = m;
+  const palettes = colors as unknown as Record<string, Record<string, string>>;
+  const hex = palettes[nom][niveau];
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Rgb;
+  return { rgb, alpha: opacite ? Number(opacite) / 100 : 1 };
+}
+
+const FONDS_COLORES = TASK_COLORS.filter((couleur) => couleur.value !== "").map(
+  (couleur): [string, string, string] => {
+    const [clair, sombre] = couleur.value.split(" ");
+    return [couleur.id, clair, sombre.replace(/^dark:/, "")];
+  },
+);
+
+describe("WORK-576 : muted-foreground sur les couleurs de tâche", () => {
+  it.each(FONDS_COLORES)("%s, mode clair", (_id, classeClaire) => {
+    const texte = hsl(CLAIR, "--muted-foreground");
+    expect(ratio(texte, teinte(classeClaire).rgb)).toBeGreaterThanOrEqual(SEUIL);
+  });
+
+  it.each(FONDS_COLORES)("%s, mode sombre sur background et card", (_id, _clair, classeSombre) => {
+    const texte = hsl(SOMBRE, "--muted-foreground");
+    const { rgb, alpha } = teinte(classeSombre);
+    for (const support of ["--background", "--card"]) {
+      expect(ratio(texte, composer(rgb, hsl(SOMBRE, support), alpha)), support).toBeGreaterThanOrEqual(SEUIL);
+    }
+  });
+});
+
+describe("WORK-576 : compteur des filtres", () => {
+  // Cas le plus défavorable : la pastille `bg-muted-foreground/10` sur un filtre survolé (`bg-muted`).
+  it.each(MODES_576)("mode %s", (_mode, jetons) => {
+    const texte = hsl(jetons, "--muted-foreground");
+    const fond = composer(texte, hsl(jetons, "--muted"), 0.1);
+    expect(ratio(texte, fond)).toBeGreaterThanOrEqual(SEUIL);
+  });
+});
+
+describe("WORK-576 : jour courant du calendrier", () => {
+  // `bg-primary/5` remplace `bg-card` : la case laisse voir le `bg-border` de la grille.
+  it.each(MODES_576)("mode %s", (_mode, jetons) => {
+    const fond = composer(hsl(jetons, "--primary"), hsl(jetons, "--border"), 0.05);
+    expect(ratio(hsl(jetons, "--muted-foreground"), fond)).toBeGreaterThanOrEqual(SEUIL);
   });
 });

@@ -123,7 +123,7 @@ export default function ActivityHistory() {
         <div className="flex items-center gap-2 flex-wrap">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-[140px] text-xs">
+            <SelectTrigger className="h-8 w-[140px] text-xs" aria-label={t("activity.filterByType")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -134,7 +134,7 @@ export default function ActivityHistory() {
           </Select>
           {isParent && childNames.length > 0 && (
             <Select value={childFilter} onValueChange={setChildFilter}>
-              <SelectTrigger className="h-8 w-[140px] text-xs">
+              <SelectTrigger className="h-8 w-[140px] text-xs" aria-label={t("common.filterByChild")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
