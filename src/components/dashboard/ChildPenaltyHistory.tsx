@@ -50,11 +50,11 @@ export default function ChildPenaltyHistory() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-1 items-end flex-shrink-0">
-                  <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+                  <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
                     <Star className="h-3 w-3 mr-1" />-{p.rule?.points_penalty ?? p.points_amount ?? 0}
                   </Badge>
                   {(p.rule?.wallet_penalty > 0 || p.wallet_amount > 0) && (
-                    <Badge variant="outline" className="text-xs text-destructive border-destructive/30">
+                    <Badge variant="outline" className="text-xs text-destructive-text border-destructive/30">
                       <Wallet className="h-3 w-3 mr-1" />-{p.rule?.wallet_penalty ?? p.wallet_amount}{currencySymbol}
                     </Badge>
                   )}

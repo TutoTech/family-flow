@@ -53,6 +53,9 @@
 
     --secondary: 168 22% 38%;
     --secondary-foreground: 0 0% 100%;
+    /* WORK-648 : couleur de TEXTE posée sur card (et muted/50), distincte de la
+       surface `--secondary` qui reste réservée aux boutons et badges pleins. */
+    --secondary-text: 168 22% 38%;
 
     --muted: 100 8% 92%;
     --muted-foreground: 165 8% 40%;
@@ -76,6 +79,8 @@
 
     --destructive: 4 60% 44%;
     --destructive-foreground: 0 0% 100%;
+    /* WORK-648 : couleur de TEXTE posée sur card, destructive/5 et muted/50. */
+    --destructive-text: 4 60% 44%;
 
     --success: 152 45% 34%;
     --success-foreground: 0 0% 100%;
@@ -126,6 +131,9 @@
 
     --secondary: 168 15% 28%;
     --secondary-foreground: 100 8% 92%;
+    /* WORK-648 : en sombre, la surface `--secondary` (28 % de clarté) est trop
+       proche de card pour du texte ; ce jeton éclaircit uniquement le texte. */
+    --secondary-text: 168 20% 65%;
 
     --muted: 166 10% 16%;
     --muted-foreground: 150 8% 60%;
@@ -146,6 +154,8 @@
 
     --destructive: 4 55% 50%;
     --destructive-foreground: 0 0% 100%;
+    /* WORK-648 : rouge de texte plus clair que la surface destructive sombre. */
+    --destructive-text: 4 70% 68%;
 
     --success: 152 40% 44%;
     --success-foreground: 0 0% 100%;
@@ -186,6 +196,8 @@
 
     --secondary: 172 45% 24%;
     --secondary-foreground: 0 0% 100%;
+    /* WORK-648 : couleur de texte Classique clair, alignée sur la surface. */
+    --secondary-text: 172 45% 24%;
 
     --muted: 30 30% 94%;
     --muted-foreground: 220 15% 45%;
@@ -208,6 +220,8 @@
 
     --destructive: 0 72% 41%;
     --destructive-foreground: 0 0% 100%;
+    /* WORK-648 : couleur de texte Classique clair, alignée sur la surface. */
+    --destructive-text: 0 72% 41%;
 
     --success: 152 55% 23%;
     --success-foreground: 0 0% 100%;
@@ -262,6 +276,8 @@
 
     --secondary: 172 45% 57%;
     --secondary-foreground: 172 90% 10%;
+    /* WORK-648 : couleur de texte Classique sombre, alignée sur la surface. */
+    --secondary-text: 172 45% 57%;
 
     --muted: 220 20% 18%;
     --muted-foreground: 220 15% 60%;
@@ -282,6 +298,8 @@
 
     --destructive: 0 72% 73%;
     --destructive-foreground: 0 90% 10%;
+    /* WORK-648 : couleur de texte Classique sombre, alignée sur la surface. */
+    --destructive-text: 0 72% 73%;
 
     --success: 152 55% 51%;
     --success-foreground: 152 90% 10%;

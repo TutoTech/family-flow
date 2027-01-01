@@ -62,7 +62,7 @@ export default function ChildLedgerCard({ balance }: Props) {
                 </span>
                 <span
                   className={`text-sm font-semibold font-data tabular-nums shrink-0 whitespace-nowrap text-right ${
-                    entry.points > 0 ? "text-success" : "text-destructive"
+                    entry.points > 0 ? "text-success" : "text-destructive-text"
                   }`}
                 >
                   {entry.points > 0 ? "+" : "−"}{Math.abs(entry.points)} {t("common.pts")}

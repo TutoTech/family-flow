@@ -52,7 +52,7 @@ function ActivityRow({
       {activity.points !== 0 && (
         <span
           className={`text-xs font-semibold flex items-center gap-0.5 flex-shrink-0 ${
-            pointsPositive ? "text-secondary" : "text-destructive"
+            pointsPositive ? "text-secondary-text" : "text-destructive-text"
           }`}
         >
           <Star className="h-3 w-3" />
@@ -75,10 +75,10 @@ export default function ActivityHistory() {
   const [olderOpen, setOlderOpen] = useState(false);
 
   const TYPE_CONFIG: Record<ActivityItem["type"], { label: string; color: string; category: string }> = {
-    task_validated: { label: t("activity.taskValidated"), color: "text-secondary", category: "tasks" },
+    task_validated: { label: t("activity.taskValidated"), color: "text-secondary-text", category: "tasks" },
     reward_approved: { label: t("activity.reward"), color: "text-primary", category: "rewards" },
     reward_rejected: { label: t("activity.rewardRejected"), color: "text-muted-foreground", category: "rewards" },
-    penalty: { label: t("activity.penalty"), color: "text-destructive", category: "penalties" },
+    penalty: { label: t("activity.penalty"), color: "text-destructive-text", category: "penalties" },
     reward_redeemed: { label: t("activity.rewardRedeemed"), color: "text-primary", category: "rewards" },
     manual_adjustment: { label: t("adjustments.removeBonusButton"), color: "text-primary", category: "penalties" },
   };
