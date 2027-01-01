@@ -66,7 +66,7 @@ function fauxSupabase({ plan = "family", foyer = FOYER_A, codeInconnu, profilAbs
 const demande = (name: string, password: unknown = "motdepasse") => ({ name, family_invite_code: "CODE-FICTIF", password });
 
 async function inscrire(corps: unknown, scenario: Scenario = {}, faux = fauxSupabase(scenario)) {
-  const gestionnaire = avecCors({ contexte: "create-child-account" }, (req) => handleCreateChildAccount(req, faux.client));
+  const gestionnaire = avecCors({ contexte: "create-child-account", siteUrl: "https://app.example.test" }, (req) => handleCreateChildAccount(req, faux.client));
   const reponse = await gestionnaire(new Request("http://localhost/create-child-account", {
     method: "POST",
     headers: { "x-forwarded-for": "203.0.113.7" },

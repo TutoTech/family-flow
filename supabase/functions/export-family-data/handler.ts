@@ -1,11 +1,15 @@
 // Logique de export-family-data, sans dépendance réseau : les clients Supabase sont injectés pour pouvoir tester
 // chaque refus, l'isolation par foyer, la pagination et la double garde « suppression en cours » sous `deno test`.
 
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+import { extraireJeton, json } from "../_shared/http.ts";
+
+const SANS_CACHE = { "Cache-Control": "no-store" };
+
+/** En-têtes propres à l'export, passés à avecCors : le navigateur doit pouvoir lire le nom du fichier. */
+export const ENTETES_EXPORT = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Expose-Headers": "Content-Disposition",
+  ...SANS_CACHE,
 };
 
 /** Codes d'erreur stables que le front traduit (voir src/lib/exportFamilyError.ts). */
@@ -65,15 +69,9 @@ const ROLE_COLUMNS = "id, user_id, role";
 
 class ExportError extends Error {}
 
-function json(body: Record<string, unknown>, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
-}
-
 function erreur(message: string, code: ExportFamilyErrorCode, status: number): Response {
-  return json({ error: message, code }, status);
+  // Posé ici et pas seulement par le câblage : aucune réponse de l'export ne doit être mise en cache.
+  return json({ error: message, code }, status, SANS_CACHE);
 }
 
 const exportEchoue = () => erreur("Failed to export family data", "export_failed", 500);
@@ -116,13 +114,12 @@ export async function handleExportFamilyData(
   createClients: (authHeader: string) => ExportFamilyClients,
   options: ExportFamilyOptions = {},
 ): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, "Cache-Control": "no-store" } });
   if (req.method !== "GET") return erreur("Method not allowed", "method_not_allowed", 405);
 
   const { now = () => new Date(), pageSize = PAGE_SIZE, maxPages = MAX_PAGES } = options;
 
   const authHeader = req.headers.get("Authorization");
-  if (!authHeader) return erreur("Missing authorization", "unauthorized", 401);
+  if (!authHeader || !extraireJeton(req)) return erreur("Missing authorization", "unauthorized", 401);
 
   try {
     const { userClient, adminClient } = createClients(authHeader);
@@ -198,10 +195,9 @@ export async function handleExportFamilyData(
     return new Response(JSON.stringify(payload, null, 2), {
       status: 200,
       headers: {
-        ...corsHeaders,
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="stop-repeat-export-${exportedAt.slice(0, 10)}.json"`,
-        "Cache-Control": "no-store",
+        ...SANS_CACHE,
       },
     });
   } catch {

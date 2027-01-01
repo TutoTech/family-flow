@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { avecCors } from "../_shared/http.ts";
 import { handleResetChildPassword } from "./handler.ts";
 
-Deno.serve(avecCors({ contexte: "reset-child-password" }, (req) =>
+Deno.serve(avecCors({ contexte: "reset-child-password", siteUrl: Deno.env.get("PUBLIC_SITE_URL") }, (req) =>
   handleResetChildPassword(req, (authHeader) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;

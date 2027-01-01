@@ -2,13 +2,9 @@
  * Vérification d'un paiement Stripe, sans dépendance Deno ni Stripe : les accès externes sont injectés.
  */
 
+import { extraireJeton, json } from "../_shared/http.ts";
 import { journaliserErreur } from "../_shared/journalErreur.ts";
 import { sessionAchetePlanFamille } from "../_shared/planFamille.ts";
-
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
 
 export interface CheckoutSessionLite {
   id: string;
@@ -34,13 +30,6 @@ export interface VerifyPaymentDeps {
   claim(familyId: string, paymentIntentId: string): PromiseLike<{ data: unknown; error: unknown }>;
 }
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-    status,
-  });
-}
-
 /**
  * Une session n'est retenue que si elle est payée ET liée explicitement à l'appelant : l'e-mail Stripe seul
  * ne prouve pas que l'acheteur est l'appelant. Les deux champs de liaison, quand ils sont présents, doivent
@@ -57,10 +46,8 @@ export function estSessionDeLUtilisateur(s: CheckoutSessionLite, userId: string)
 }
 
 export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
   try {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    const token = extraireJeton(req);
     const user = token ? await deps.getUser(token) : null;
     if (!user?.email) return json({ error: "unauthorized" }, 401);
 
@@ -90,7 +77,7 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
       const { data, error } = await deps.claim(familyId, s.payment_intent as string);
       if (error) {
         journaliserErreur("verify-payment : échec de claim_stripe_payment", error);
-        return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
+        return json({ error: "payment_verification_failed" }, 500);
       }
       if (data === "ok") return json({ plan: "family" });
       if (data === "family_already_has_payment") return json({ error: "family_already_has_payment" }, 409);
@@ -100,13 +87,13 @@ export async function handleVerifyPayment(req: Request, deps: VerifyPaymentDeps)
       }
       // Paiement remboursé (journal du webhook Stripe) : il ne donne plus droit au plan ; on essaie la session suivante.
       if (data === "payment_refunded") continue;
-      return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
+      return json({ error: "payment_verification_failed" }, 500);
     }
 
     if (dejaUtilise) return json({ error: "payment_already_used" }, 409);
     return json({ plan: "free" });
   } catch (error) {
     journaliserErreur("verify-payment : échec de la vérification", error);
-    return json({ error: "Une erreur est survenue lors de la vérification du paiement." }, 500);
+    return json({ error: "payment_verification_failed" }, 500);
   }
 }

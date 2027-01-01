@@ -1,9 +1,9 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { avecCors } from "../_shared/http.ts";
 import { handleCreatePayment } from "./handler.ts";
 
-serve((req) => {
+Deno.serve(avecCors({ contexte: "create-payment", siteUrl: Deno.env.get("PUBLIC_SITE_URL") }, (req) => {
   const supabaseAdmin = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -53,4 +53,4 @@ serve((req) => {
       return { url: session.url };
     },
   });
-});
+}));

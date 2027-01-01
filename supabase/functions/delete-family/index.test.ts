@@ -1,3 +1,4 @@
+import { avecCors } from "../_shared/http.ts";
 import { handleDeleteFamily, MAX_STORAGE_CALLS, PAGE_SIZE, type AdminClientLike, type DeleteFamilyClients } from "./handler.ts";
 
 const FOYER_A = "a0000000-0000-4000-8000-00000000000a";
@@ -319,9 +320,11 @@ Deno.test("refus_methode_405", async () => {
     assertEquals(monde.journal, []);
     aucunEffet(monde);
   }
-  const preflight = await handleDeleteFamily(requete({}, { methode: "OPTIONS" }), () => {
-    throw new Error("OPTIONS ne doit rien créer");
-  });
+  const gestionnaire = avecCors({ contexte: "delete-family", siteUrl: "https://app.example.test" }, (req) =>
+    handleDeleteFamily(req, () => {
+      throw new Error("OPTIONS ne doit rien créer");
+    }));
+  const preflight = await gestionnaire(requete({}, { methode: "OPTIONS" }));
   assertEquals(preflight.status, 200, "OPTIONS CORS reste sans effet");
 });
 

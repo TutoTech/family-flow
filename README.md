@@ -558,6 +558,9 @@ SELECT extname, extversion FROM pg_extension WHERE extname IN ('pg_net', 'pg_cro
 ```env
 # Dans le fichier .env de Supabase Docker, ajoutez :
 
+# Origine publique de votre frontend : seule autorisée à appeler les Edge Functions (CORS)
+PUBLIC_SITE_URL=https://votre-domaine.com
+
 # Stripe (pour le paiement du plan Famille)
 STRIPE_SECRET_KEY=sk_live_votre_cle_stripe
 
@@ -567,9 +570,16 @@ VAPID_PRIVATE_KEY=dGhpc...votre_cle_privee
 VAPID_EMAIL=mailto:admin@votre-domaine.com
 ```
 
-Puis redémarrez le conteneur Edge Functions :
+Le fichier `.env` ne suffit pas : déclarez aussi la variable sous `services.functions.environment` du
+`docker-compose.yml` de Supabase, sinon les fonctions ne la reçoivent pas :
+
+```yaml
+PUBLIC_SITE_URL: ${PUBLIC_SITE_URL}
+```
+
+Puis recréez le conteneur Edge Functions (`restart` ne relit pas `.env`) :
 ```bash
-docker compose restart functions
+docker compose up -d functions
 ```
 
 > **💡 Note** : Les variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY` sont automatiquement injectées par Supabase dans les Edge Functions. Vous n'avez pas besoin de les configurer manuellement.
@@ -724,6 +734,7 @@ Les Edge Functions de l'application ont besoin de certains secrets. Dans votre d
 
 | Secret | Description | Où le trouver |
 |---|---|---|
+| `PUBLIC_SITE_URL` | Origine publique de votre frontend (CORS et retour après paiement) | L'adresse de votre site (ex: `https://votre-domaine.com`) |
 | `STRIPE_SECRET_KEY` | Clé secrète Stripe | [Dashboard Stripe → API Keys](https://dashboard.stripe.com/apikeys) |
 | `VAPID_PUBLIC_KEY` | Clé publique VAPID (Web Push) | Générer avec `npx web-push generate-vapid-keys` |
 | `VAPID_PRIVATE_KEY` | Clé privée VAPID (Web Push) | Même commande que ci-dessus |
@@ -912,7 +923,9 @@ Renseignez ensuite deux variables de l'Edge Runtime (ce ne sont pas des secrets)
   base des adresses de retour après paiement (`/payment-success` et `/dashboard`).
 
 > ⚠️ Sans `PUBLIC_SITE_URL` (ou avec une valeur invalide), le retour après paiement se fait vers
-> `https://stop-repeat.tutotech.org`, le site du projet d'origine, et non vers votre instance.
+> `https://stop-repeat.tutotech.org`, le site du projet d'origine, et non vers votre instance. Le navigateur bloque
+> aussi les appels de votre instance aux Edge Functions : inscription d'un enfant, paiement, suppression de compte,
+> export, notifications.
 
 Le détail des variables est dans [`docs/deployment.md`](docs/deployment.md) (§7).
 
@@ -1333,7 +1346,7 @@ Utilisez cette checklist pour vérifier que tout fonctionne :
 | Fichier | Modification | Raison |
 |---|---|---|
 | `.env` | Mettre vos propres clés Supabase | Pointe vers votre projet Supabase |
-| Variables de l'Edge Runtime | Définir STRIPE_PRICE_ID_FAMILY et PUBLIC_SITE_URL | Prix Stripe de votre compte et adresse de retour après paiement |
+| Variables de l'Edge Runtime | Définir STRIPE_PRICE_ID_FAMILY et PUBLIC_SITE_URL | Prix Stripe de votre compte, adresse de retour après paiement et origine CORS des Edge Functions |
 | `staticwebapp.config.json` | Créer ce fichier (routing SPA) | Nécessaire pour Azure Static Web Apps |
 | Fonction SQL `send_push_on_notification` | Mettre à jour l'URL et la clé | Pointe vers votre projet Supabase |
 
@@ -1345,7 +1358,7 @@ Utilisez cette checklist pour vérifier que tout fonctionne :
 Les variables `VITE_*` sont **intégrées dans le bundle JS à la compilation**. Si vous changez une variable, vous devez **rebuilder** l'application. C'est différent des variables d'environnement côté serveur.
 
 #### 2. CORS Supabase
-Si vous obtenez des erreurs CORS, vérifiez que l'URL de votre frontend Azure est bien autorisée. Par défaut, Supabase autorise toutes les origines (`*`), mais si vous avez restreint les origines, ajoutez votre domaine Azure.
+Si vous obtenez des erreurs CORS sur les Edge Functions, vérifiez `PUBLIC_SITE_URL` : c'est la seule origine qu'elles autorisent, elle doit valoir celle de votre frontend Azure. En local : `PUBLIC_SITE_URL=http://localhost:8080` (port de Vite).
 
 #### 3. Service Worker (notifications push)
 Le fichier `public/sw-push.js` doit être servi depuis la racine du domaine. Azure Static Web Apps le fait automatiquement si le fichier est dans `dist/`. Vérifiez que l'URL `https://votre-app.azurestaticapps.net/sw-push.js` est accessible.

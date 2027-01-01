@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { json } from "../_shared/http.ts";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
 import {
   conserverInstancesDHier,
@@ -8,25 +9,12 @@ import {
   preparerPenalitesRetard,
 } from "./logique.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
   // Seul l'ordonnanceur (clé service_role lue dans Vault) peut déclencher cette fonction : elle agit sur
   // tous les foyers avec les droits service_role.
   const cleServiceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!estAppelServiceRole(req.headers.get("Authorization"), cleServiceRole)) {
-    return new Response(JSON.stringify({ error: "Accès refusé" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: "unauthorized" }, 401);
   }
 
   try {
@@ -153,23 +141,17 @@ Deno.serve(async (req) => {
     );
     if (autoValError) console.error("Auto-validate error:", autoValError);
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        families_processed: generated,
-        penalties_applied: penaltiesApplied,
-        overdue_tasks_checked: overdueInstances?.length ?? 0,
-        streaks_updated: true,
-        auto_validated: autoValidatedCount ?? 0,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({
+      success: true,
+      families_processed: generated,
+      penalties_applied: penaltiesApplied,
+      overdue_tasks_checked: overdueInstances?.length ?? 0,
+      streaks_updated: true,
+      auto_validated: autoValidatedCount ?? 0,
+    });
   } catch (err) {
     // Fonction d'ordonnanceur : elle ne manipule que des identifiants techniques, le détail peut être journalisé.
     console.error("daily-task-reset : échec", err);
-    return new Response(
-      JSON.stringify({ error: "internal_error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ error: "internal_error" }, 500);
   }
 });

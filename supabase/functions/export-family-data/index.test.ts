@@ -1,4 +1,6 @@
+import { avecCors } from "../_shared/http.ts";
 import {
+  ENTETES_EXPORT,
   handleExportFamilyData,
   MAX_PAGES,
   PAGE_SIZE,
@@ -174,9 +176,14 @@ function aucunExport(corps: Record<string, unknown>) {
 
 Deno.test("options_cors", async () => {
   const monde = new Monde();
-  const res = await handleExportFamilyData(requete({ methode: "OPTIONS" }), () => {
-    throw new Error("OPTIONS ne doit rien créer");
-  });
+  const gestionnaire = avecCors(
+    { contexte: "export-family-data", siteUrl: "https://app.example.test", entetes: ENTETES_EXPORT },
+    (req) =>
+      handleExportFamilyData(req, () => {
+        throw new Error("OPTIONS ne doit rien créer");
+      }),
+  );
+  const res = await gestionnaire(requete({ methode: "OPTIONS" }));
   assertEquals(res.status, 200);
   assert((res.headers.get("Access-Control-Allow-Methods") ?? "").includes("GET, OPTIONS"), "méthodes autorisées");
   assert((res.headers.get("Access-Control-Expose-Headers") ?? "").includes("Content-Disposition"), "Content-Disposition exposé");

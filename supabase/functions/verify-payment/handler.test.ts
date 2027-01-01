@@ -196,7 +196,7 @@ async function captureJournal<T>(action: () => Promise<T>): Promise<{ resultat: 
   }
 }
 
-const ERREUR_VERIFICATION = { error: "Une erreur est survenue lors de la vérification du paiement." };
+const ERREUR_VERIFICATION = { error: "payment_verification_failed" };
 
 Deno.test("verify_payment_journal_erreur_stripe_sans_email", async () => {
   const erreurStripe = Object.assign(new Error("No such customer: parent@example.test"), {

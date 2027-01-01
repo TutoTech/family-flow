@@ -1,3 +1,4 @@
+import { avecCors } from "../_shared/http.ts";
 import { handleDeleteChildAccount, MAX_STORAGE_PAGES, type DeleteChildAccountClients } from "./handler.ts";
 
 const PARENT = "00000000-0000-4000-8000-0000000000a1";
@@ -298,12 +299,14 @@ Deno.test("echec_storage_remove_avant_deleteUser_500", async () => {
 
 Deno.test("preflight_options_200", async () => {
   const espion = creerEspion();
-  const res = await handleDeleteChildAccount(new Request("http://localhost/delete-child-account", { method: "OPTIONS" }), () => {
-    espion.creations++;
-    return espion.clients;
-  });
+  const gestionnaire = avecCors({ contexte: "delete-child-account", siteUrl: "https://app.example.test" }, (req) =>
+    handleDeleteChildAccount(req, () => {
+      espion.creations++;
+      return espion.clients;
+    }));
+  const res = await gestionnaire(new Request("http://localhost/delete-child-account", { method: "OPTIONS" }));
   assertEquals(res.status, 200);
-  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "*");
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "https://app.example.test");
   assertEquals(espion.creations, 0, "createClients non appelé");
   assertEquals(espion.journal, []);
 });

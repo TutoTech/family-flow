@@ -6,6 +6,7 @@
  * puis on efface les lignes de task_evidence_photos correspondantes.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { json } from "../_shared/http.ts";
 import { enLots, estAppelServiceRole, trierOrphelins, trierPhotos } from "./selection.ts";
 
 const BUCKET = "task-evidence";
@@ -13,17 +14,11 @@ const PHOTOS_PAR_APPEL = 1000;
 const ORPHELINS_PAR_APPEL = 500;
 const TAILLE_LOT = 100;
 
-const json = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
 Deno.serve(async (req) => {
   const cleServiceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   // Fonction d'administration : refusée à tout porteur de la clé anonyme ou d'une session utilisateur.
   if (!estAppelServiceRole(req.headers.get("Authorization"), cleServiceRole)) {
-    return json({ error: "Accès refusé" }, 401);
+    return json({ error: "unauthorized" }, 401);
   }
 
   try {
@@ -95,6 +90,6 @@ Deno.serve(async (req) => {
     return json({ supprimees, lignes_seules: lignesSeules.length, orphelins_supprimes: orphelinsSupprimes });
   } catch (err) {
     console.error("cleanup-evidence-photos :", err);
-    return json({ error: "La purge des photos a échoué." }, 500);
+    return json({ error: "internal_error" }, 500);
   }
 });

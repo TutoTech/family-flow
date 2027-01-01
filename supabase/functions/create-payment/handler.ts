@@ -2,12 +2,9 @@
  * Création de la session Stripe Checkout, sans dépendance Deno ni Stripe : les accès externes sont injectés.
  */
 
+import { extraireJeton, json } from "../_shared/http.ts";
 import { journaliserErreur } from "../_shared/journalErreur.ts";
-
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { analyserOrigine } from "../_shared/origine.ts";
 
 export interface CreatePaymentDeps {
   /** Identifiant du prix Stripe du Plan Famille, lu dans la configuration du serveur (STRIPE_PRICE_ID_FAMILY). */
@@ -30,47 +27,20 @@ export interface CreatePaymentDeps {
   }): Promise<{ url: string | null }>;
 }
 
-/** Origine de repli : constante publique, jamais fournie par l'appelant. */
-export const ORIGINE_PAR_DEFAUT = "https://stop-repeat.tutotech.org";
-
 /**
  * Origine des adresses de retour Stripe, lue uniquement dans la configuration du serveur : l'en-tête Origin est choisi
  * librement hors navigateur et permettrait de renvoyer l'acheteur vers un domaine tiers après le paiement.
  * Configuration absente ou invalide : repli sur la production plutôt qu'un refus, pour ne pas bloquer les achats.
  */
 export function origineDeRetour(siteUrl: string | undefined): string {
-  const valeur = siteUrl?.trim();
-  if (!valeur) {
-    console.error("create-payment : PUBLIC_SITE_URL absent, origine par défaut");
-    return ORIGINE_PAR_DEFAUT;
-  }
-  let url: URL;
-  try {
-    url = new URL(valeur);
-  } catch {
-    console.error("create-payment : PUBLIC_SITE_URL invalide, origine par défaut");
-    return ORIGINE_PAR_DEFAUT;
-  }
-  const local = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-  if (url.protocol !== "https:" && !local) {
-    console.error("create-payment : PUBLIC_SITE_URL invalide, origine par défaut");
-    return ORIGINE_PAR_DEFAUT;
-  }
-  return url.origin;
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-    status,
-  });
+  const { origine, probleme } = analyserOrigine(siteUrl);
+  if (probleme) console.error(`create-payment : PUBLIC_SITE_URL ${probleme}, origine par défaut`);
+  return origine;
 }
 
 export async function handleCreatePayment(req: Request, deps: CreatePaymentDeps): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
   try {
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    const token = extraireJeton(req);
     const user = token ? await deps.getUser(token) : null;
     if (!user?.email) return json({ error: "unauthorized" }, 401);
 

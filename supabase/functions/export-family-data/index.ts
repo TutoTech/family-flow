@@ -1,7 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
-import { handleExportFamilyData } from "./handler.ts";
+import { avecCors } from "../_shared/http.ts";
+import { ENTETES_EXPORT, handleExportFamilyData } from "./handler.ts";
 
-Deno.serve((req) =>
+const OPTIONS_CORS = { contexte: "export-family-data", siteUrl: Deno.env.get("PUBLIC_SITE_URL"), entetes: ENTETES_EXPORT };
+
+Deno.serve(avecCors(OPTIONS_CORS, (req) =>
   handleExportFamilyData(req, (authHeader) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -45,4 +48,4 @@ Deno.serve((req) =>
       },
     };
   })
-);
+));
