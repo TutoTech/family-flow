@@ -4,6 +4,7 @@
  * Codes de réponse : 2xx = acquitté (Stripe n'insiste pas) ; 4xx/5xx = Stripe renverra l'événement.
  */
 
+import { json } from "../_shared/http.ts";
 import { interpreterEvenement, sessionAchetePlanFamille, type EvenementStripe } from "./logique.ts";
 
 export interface StripeWebhookDeps {
@@ -22,10 +23,6 @@ export interface StripeWebhookDeps {
     paymentIntentId: string;
     userId: string | null;
   }): PromiseLike<{ data: unknown; error: unknown }>;
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" }, status });
 }
 
 const RESULTATS_NOMINAUX = new Set(["ok", "revoked", "duplicate"]);

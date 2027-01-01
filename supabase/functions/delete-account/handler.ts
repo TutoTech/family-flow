@@ -1,10 +1,7 @@
 // Logique de delete-account, sans dépendance réseau : les clients Supabase sont injectés pour pouvoir
 // tester les refus et l'atomicité sous `deno test`.
 
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { extraireJeton, json } from "../_shared/http.ts";
 
 /** Codes d'erreur stables que le front traduit (voir src/lib/deleteAccountError.ts). */
 export type DeleteAccountErrorCode =
@@ -46,13 +43,6 @@ export interface DeleteAccountClients {
   adminClient: AdminClientLike;
 }
 
-function json(body: Record<string, unknown>, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
 function erreur(message: string, code: DeleteAccountErrorCode, status: number): Response {
   return json({ error: message, code }, status);
 }
@@ -69,13 +59,9 @@ export async function handleDeleteAccount(
   req: Request,
   createClients: (authHeader: string) => DeleteAccountClients,
 ): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    if (!authHeader || !extraireJeton(req)) {
       return erreur("Missing authorization", "unauthorized", 401);
     }
 

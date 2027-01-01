@@ -1,10 +1,7 @@
 // Logique de delete-family, sans dépendance réseau : les clients Supabase sont injectés pour pouvoir tester chaque
 // refus, l'ordre des effets (PIN, journal, Storage, Auth, foyer) et les reprises sous `deno test`.
 
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { extraireJeton, json } from "../_shared/http.ts";
 
 /** Codes d'erreur stables que le front traduit (voir src/lib/deleteFamilyError.ts). */
 export type DeleteFamilyErrorCode =
@@ -90,13 +87,6 @@ export const PAGE_SIZE = 100;
 export const MAX_STORAGE_CALLS = 20;
 /** Profondeur maximale d'arborescence : task-evidence/<foyer>/<tâche>/<fichier> n'en demande que 3. */
 const MAX_DEPTH = 8;
-
-function json(body: Record<string, unknown>, status: number, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json", ...extraHeaders },
-  });
-}
 
 function erreur(message: string, code: DeleteFamilyErrorCode, status: number, extraHeaders?: Record<string, string>): Response {
   return json({ error: message, code }, status, extraHeaders);
@@ -238,16 +228,13 @@ export async function handleDeleteFamily(
   req: Request,
   createClients: (authHeader: string) => DeleteFamilyClients,
 ): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
   if (req.method !== "POST") {
     return erreur("Method not allowed", "method_not_allowed", 405);
   }
 
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    if (!authHeader || !extraireJeton(req)) {
       return erreur("Missing authorization", "unauthorized", 401);
     }
 

@@ -1,28 +1,16 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { json } from "../_shared/http.ts";
+import { estAppelServiceRole } from "../_shared/serviceRole.ts";
 
 // Web Push using the web-push library
 import webpush from "https://esm.sh/web-push@3.6.7";
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+Deno.serve(async (req) => {
   // Seul le déclencheur de la base (clé service_role lue dans Vault) peut envoyer un push : avec la clé
   // anonyme, n'importe qui pouvait viser n'importe quel utilisateur.
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!serviceRoleKey || req.headers.get("Authorization") !== `Bearer ${serviceRoleKey}`) {
-    return new Response(JSON.stringify({ error: "Accès refusé" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (!estAppelServiceRole(req.headers.get("Authorization"), serviceRoleKey)) {
+    return json({ error: "unauthorized" }, 401);
   }
 
   try {
@@ -34,17 +22,14 @@ serve(async (req) => {
     const vapidEmail = rawEmail.startsWith("mailto:") ? rawEmail : `mailto:${rawEmail}`;
 
     if (!vapidPublicKey || !vapidPrivateKey) {
-      return new Response(JSON.stringify({ error: "VAPID keys not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ error: "vapid_not_configured" }, 500);
     }
 
     webpush.setVapidDetails(vapidEmail, vapidPublicKey, vapidPrivateKey);
 
     // Get device tokens for the user
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
+    const supabase = createClient(supabaseUrl, serviceRoleKey!);
 
     const { data: tokens } = await supabase
       .from("device_tokens")
@@ -53,9 +38,7 @@ serve(async (req) => {
       .eq("platform", "web");
 
     if (!tokens || tokens.length === 0) {
-      return new Response(JSON.stringify({ sent: 0 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ sent: 0 });
     }
 
     const payload = JSON.stringify({ title, body, type, metadata });
@@ -75,14 +58,9 @@ serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ sent }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ sent });
   } catch (err) {
     console.error("Send push error:", err);
-    return new Response(JSON.stringify({ error: "Une erreur est survenue lors de l'envoi de la notification push." }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: "internal_error" }, 500);
   }
 });

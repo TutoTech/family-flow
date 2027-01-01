@@ -1,27 +1,14 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { json } from "../_shared/http.ts";
 import { estAppelServiceRole } from "../_shared/serviceRole.ts";
 import { dateDuJourDansFuseau, formaterHeureDansFuseau } from "../_shared/fuseau.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+Deno.serve(async (req) => {
   // Seul l'ordonnanceur (clé service_role lue dans Vault) peut déclencher cette fonction : elle crée des
   // notifications dans tous les foyers avec les droits service_role.
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!estAppelServiceRole(req.headers.get("Authorization"), supabaseKey)) {
-    return new Response(JSON.stringify({ error: "Accès refusé" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: "unauthorized" }, 401);
   }
 
   try {
@@ -34,9 +21,7 @@ serve(async (req) => {
       .select("family_id, tts_delay_minutes, timezone");
 
     if (!familySettings || familySettings.length === 0) {
-      return new Response(JSON.stringify({ reminders_sent: 0 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ reminders_sent: 0 });
     }
 
     const now = new Date();
@@ -108,14 +93,9 @@ serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ reminders_sent: totalSent }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ reminders_sent: totalSent });
   } catch (err) {
     console.error("Task reminders error:", err);
-    return new Response(JSON.stringify({ error: "Une erreur est survenue lors du traitement des rappels." }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: "internal_error" }, 500);
   }
 });

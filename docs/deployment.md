@@ -197,6 +197,10 @@ secret) : c'est la seule base de `success_url` et `cancel_url`, l'en-tête `Orig
 Absente ou invalide (autre que `https`, ou `http` hors `localhost` et `127.0.0.1`), la fonction utilise l'origine de
 production et l'écrit dans le journal (`PUBLIC_SITE_URL absent` ou `invalide`) ; seule l'origine est gardée (chemin
 et requête ignorés).
+`PUBLIC_SITE_URL` fixe aussi l'origine CORS de toutes les Edge Functions appelées par le navigateur : elle seule est
+autorisée (`Access-Control-Allow-Origin`). Les mêmes règles de repli s'appliquent : absente ou invalide, l'origine est
+`https://stop-repeat.tutotech.org` et chaque fonction le journalise au démarrage
+(`<fonction> : PUBLIC_SITE_URL absent, origine CORS par défaut`, ou `invalide`).
 
 **Webhook Stripe** : l'Edge Function `stripe-webhook` (chemin `/functions/v1/stripe-webhook` du Supabase auto-hébergé)
 active le Plan Famille à la réception d'un paiement et le révoque sur remboursement total. Elle est appelée par Stripe

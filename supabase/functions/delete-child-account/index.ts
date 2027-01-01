@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
+import { avecCors } from "../_shared/http.ts";
 import { handleDeleteChildAccount } from "./handler.ts";
 
-Deno.serve((req) =>
+Deno.serve(avecCors({ contexte: "delete-child-account", siteUrl: Deno.env.get("PUBLIC_SITE_URL") }, (req) =>
   handleDeleteChildAccount(req, (authHeader) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -44,4 +45,4 @@ Deno.serve((req) =>
       },
     };
   })
-);
+));

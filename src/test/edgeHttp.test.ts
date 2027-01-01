@@ -11,20 +11,20 @@ describe("_shared/http", () => {
 
   it("exception_masquee", async () => {
     const journal = vi.spyOn(console, "error").mockImplementation(() => {});
-    const reponse = await avecCors({ contexte: "essai" }, () => {
+    const reponse = await avecCors({ contexte: "essai", siteUrl: "https://app.example.test" }, () => {
       throw new Error("DETAIL_INTERNE");
     })(requete("POST"));
     expect(reponse.status).toBe(500);
     expect(await reponse.json()).toEqual({ error: "internal_error" });
-    expect(reponse.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(reponse.headers.get("Access-Control-Allow-Origin")).toBe("https://app.example.test");
     expect(journal.mock.calls[0][0]).toBe("essai : exception");
   });
 
   it("preflight", async () => {
     const gestionnaire = vi.fn(() => new Response("appelé"));
-    const reponse = await avecCors({ contexte: "essai" }, gestionnaire)(requete("OPTIONS"));
+    const reponse = await avecCors({ contexte: "essai", siteUrl: "https://app.example.test" }, gestionnaire)(requete("OPTIONS"));
     expect(reponse.status).toBe(200);
-    expect(reponse.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(reponse.headers.get("Access-Control-Allow-Origin")).toBe("https://app.example.test");
     const attendus = "authorization x-client-info apikey content-type x-supabase-client-platform " +
       "x-supabase-client-platform-version x-supabase-client-runtime x-supabase-client-runtime-version";
     expect(reponse.headers.get("Access-Control-Allow-Headers")?.split(", ")).toEqual(attendus.split(" "));

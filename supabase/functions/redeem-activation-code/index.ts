@@ -1,8 +1,8 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { avecCors } from "../_shared/http.ts";
 import { handleRedeem } from "./handler.ts";
 
-serve((req) => {
+Deno.serve(avecCors({ contexte: "redeem-activation-code", siteUrl: Deno.env.get("PUBLIC_SITE_URL") }, (req) => {
   const supabaseAdmin = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -31,4 +31,4 @@ serve((req) => {
     redeem: (code, userId) =>
       supabaseAdmin.rpc("redeem_activation_code", { _code: code, _user_id: userId }),
   });
-});
+}));
