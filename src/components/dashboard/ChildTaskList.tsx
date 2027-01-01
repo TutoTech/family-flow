@@ -199,7 +199,7 @@ export default function ChildTaskList() {
                   key={task.id}
                   className={`flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border ${bgColorClass} ${
                     !canAct && !hasCustomColor ? "bg-muted/30" : ""
-                  } ${!canAct && hasCustomColor ? "opacity-60" : ""}`}
+                  } ${!canAct && hasCustomColor ? "opacity-60 classique:opacity-100" : ""}`}
                 >
                   <div className="flex-1 min-w-0 w-full text-left">
                     <div className="flex items-center gap-2">

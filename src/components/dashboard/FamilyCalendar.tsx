@@ -158,7 +158,7 @@ export default function FamilyCalendar() {
                     onClick={() => setSelectedDate(day)}
                     className={cn(
                       "bg-card min-h-[60px] md:min-h-[80px] p-1 text-left transition-colors hover:bg-muted/50 relative",
-                      !isCurrentMonth && "opacity-40",
+                      !isCurrentMonth && "opacity-40 classique:opacity-100 classique:bg-muted classique:text-muted-foreground",
                       isSelected && "ring-2 ring-primary ring-inset",
                       isToday(day) && "bg-primary/5"
                     )}

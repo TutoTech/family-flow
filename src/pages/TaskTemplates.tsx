@@ -183,7 +183,7 @@ export default function TaskTemplatesPage() {
             {templates.map((template, index) => {
               const bgColorClass = template.bg_color || "bg-card";
               return (
-              <Card key={template.id} className={`transition-opacity ${bgColorClass} ${!template.is_active ? "opacity-50" : ""}`}>
+              <Card key={template.id} className={`transition-opacity ${bgColorClass} ${!template.is_active ? "opacity-50 classique:opacity-100 classique:border-dashed" : ""}`}>
                 <CardContent className="py-4">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="flex items-start gap-3 w-full sm:w-auto flex-1">
@@ -199,7 +199,7 @@ export default function TaskTemplatesPage() {
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className="font-semibold text-foreground break-words whitespace-normal leading-tight">{template.title}</span>
                         {template.requires_photo && <Camera className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />}
-                        {template.disabled_during_vacation && <Badge variant="outline" className="text-xs gap-1 border-amber-400/60 text-amber-600 dark:text-amber-400"><Palmtree className="h-3 w-3" />{t("taskTemplates.vacationSuspended")}</Badge>}
+                        {template.disabled_during_vacation && <Badge variant="outline" className="text-xs gap-1 border-amber-400/60 text-amber-600 dark:text-amber-400 classique:text-warning"><Palmtree className="h-3 w-3" />{t("taskTemplates.vacationSuspended")}</Badge>}
                         {!template.is_active && <Badge variant="secondary" className="text-xs">{t("taskTemplates.inactive")}</Badge>}
                       </div>
                       {template.description && <p className="text-sm text-muted-foreground break-words whitespace-normal mb-2 leading-tight">{template.description}</p>}

@@ -1,5 +1,6 @@
 {
   "common": {
+    "filterByChild": "Filter by child",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
@@ -535,6 +536,7 @@
     "addRule": "Add a rule"
   },
   "activity": {
+    "filterByType": "Filter by activity type",
     "title": "Activity history",
     "taskValidated": "Task validated",
     "reward": "Reward",
