@@ -1,0 +1,6 @@
+# Pas d'issue vide : chaque issue devient un ticket pour les agents.
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille
+    url: https://github.com/TutoTech/family-flow/security/advisories/new
+    about: En privé, sans la décrire dans une issue publique.
