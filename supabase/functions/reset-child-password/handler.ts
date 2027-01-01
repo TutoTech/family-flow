@@ -1,10 +1,7 @@
 // Logique de reset-child-password, sans dépendance réseau : les clients Supabase sont injectés pour pouvoir
 // tester les refus sous `deno test`.
 
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { erreurInterne, extraireJeton, json } from "../_shared/http.ts";
 
 /** Sous-ensemble du client porteur du jeton de l'appelant. */
 export interface UserClientLike {
@@ -36,32 +33,22 @@ export interface ResetChildPasswordClients {
   adminClient: AdminClientLike;
 }
 
-function json(body: Record<string, unknown>, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
 /** Réinitialise le mot de passe d'un enfant du foyer, à la demande d'un parent avec une preuve PIN récente. */
 export async function handleResetChildPassword(
   req: Request,
   createClients: (authHeader: string) => ResetChildPasswordClients,
 ): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return json({ error: "Missing authorization" }, 401);
+    if (!authHeader || !extraireJeton(req)) {
+      return json({ error: "unauthorized" }, 401);
     }
 
-    const { child_id, new_password } = await req.json();
+    const corps = await req.json().catch(() => null);
+    const { child_id, new_password } = corps ?? {};
 
-    if (!child_id || !new_password) {
-      return json({ error: "child_id and new_password are required" }, 400);
+    if (typeof child_id !== "string" || typeof new_password !== "string" || !child_id || !new_password) {
+      return json({ error: "invalid_payload" }, 400);
     }
 
     if (new_password.length < 6) {
@@ -72,7 +59,7 @@ export async function handleResetChildPassword(
 
     const { data: { user }, error: userError } = await userClient.auth.getUser();
     if (userError || !user) {
-      return json({ error: "Unauthorized" }, 401);
+      return json({ error: "unauthorized" }, 401);
     }
 
     // ── Vérification 1 : le demandeur est bien un parent ──
@@ -83,7 +70,7 @@ export async function handleResetChildPassword(
       .single();
 
     if (callerRole?.role !== "parent") {
-      return json({ error: "Only parents can reset child passwords" }, 403);
+      return json({ error: "parent_only" }, 403);
     }
 
     // ── Vérification 2 : preuve PIN récente, exigée côté serveur pour toute action réservée au parent ──
@@ -110,7 +97,7 @@ export async function handleResetChildPassword(
       !childProfile?.family_id ||
       callerProfile.family_id !== childProfile.family_id
     ) {
-      return json({ error: "Child is not in your family" }, 403);
+      return json({ error: "not_same_family" }, 403);
     }
 
     // ── Vérification 4 : la cible est bien un enfant ──
@@ -121,7 +108,7 @@ export async function handleResetChildPassword(
       .single();
 
     if (childRole?.role !== "child") {
-      return json({ error: "Target user is not a child" }, 403);
+      return json({ error: "target_not_child" }, 403);
     }
 
     // ── Réinitialisation du mot de passe via l'API admin ──
@@ -130,11 +117,11 @@ export async function handleResetChildPassword(
     });
 
     if (updateError) {
-      return json({ error: updateError.message }, 500);
+      return erreurInterne("reset-child-password : mise à jour du mot de passe", updateError, "password_update_failed");
     }
 
     return json({ success: true });
   } catch (err) {
-    return json({ error: (err as Error).message }, 500);
+    return erreurInterne("reset-child-password : exception", err);
   }
 }

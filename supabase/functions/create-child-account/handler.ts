@@ -1,31 +1,28 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { erreurInterne, json } from "../_shared/http.ts";
+import { journaliserErreur } from "../_shared/journalErreur.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+/** Supprime le compte qu'une inscription inachevée laisserait derrière elle. */
+async function supprimerCompte(adminClient: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await adminClient.auth.admin.deleteUser(userId);
+  if (error) journaliserErreur("create-child-account : compte orphelin non supprimé", error);
+}
 
 /** Inscrit un enfant dans le foyer désigné par le code famille (appelant anonyme). */
 export async function handleCreateChildAccount(req: Request, adminClient: SupabaseClient): Promise<Response> {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
-    const { name, family_invite_code, password } = await req.json();
+    const corps = await req.json().catch(() => null);
+    const { name, family_invite_code, password } = corps ?? {};
 
-    if (!name || !family_invite_code || !password) {
-      return new Response(
-        JSON.stringify({ error: "name, family_invite_code and password are required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    if (
+      typeof name !== "string" || typeof family_invite_code !== "string" || typeof password !== "string" ||
+      !name.trim() || !family_invite_code || !password
+    ) {
+      return json({ error: "invalid_payload" }, 400);
     }
 
     if (password.length < 6) {
-      return new Response(
-        JSON.stringify({ error: "password_too_short" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ error: "password_too_short" }, 400);
     }
 
     // ── Étape 1 : Valider le code famille (essais ratés comptés par appareil côté base) ──
@@ -36,24 +33,15 @@ export async function handleCreateChildAccount(req: Request, adminClient: Supaba
     });
 
     if (familyError?.message?.includes("too_many_attempts")) {
-      return new Response(
-        JSON.stringify({ error: "too_many_attempts" }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ error: "too_many_attempts" }, 429);
     }
     if (familyError) {
-      return new Response(
-        JSON.stringify({ error: "invite_code_check_failed" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ error: "invite_code_check_failed" }, 500);
     }
 
     const found = Array.isArray(families) ? families[0] : undefined;
     if (!found) {
-      return new Response(
-        JSON.stringify({ error: "invalid_invite_code" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return json({ error: "invalid_invite_code" }, 404);
     }
     const family = {
       id: found.found_family_id as string,
@@ -62,41 +50,34 @@ export async function handleCreateChildAccount(req: Request, adminClient: Supaba
     };
 
     // ── Étape 2 : Vérifier les limites du plan ──
-    const { data: existingMembers } = await adminClient
+    const { data: existingMembers, error: membersError } = await adminClient
       .from("profiles")
-      .select("user_id")
+      .select("user_id, name")
       .eq("family_id", family.id);
+    // Sans la liste des membres, ni le quota ni le prénom ne peuvent être contrôlés.
+    if (membersError) return erreurInterne("create-child-account : lecture des membres", membersError);
 
     const memberIds = (existingMembers ?? []).map((m) => m.user_id);
 
     if (memberIds.length > 0) {
-      const { data: roles } = await adminClient
+      const { data: roles, error: rolesError } = await adminClient
         .from("user_roles")
         .select("user_id, role")
         .in("user_id", memberIds);
+      if (rolesError) return erreurInterne("create-child-account : lecture des rôles", rolesError);
 
       const childCount = (roles ?? []).filter((r) => r.role === "child").length;
 
       if (family.plan === "free" && childCount >= 1) {
-        return new Response(
-          JSON.stringify({ error: "plan_limit_reached" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return json({ error: "plan_limit_reached" }, 403);
       }
     }
 
     // ── Étape 3 : Vérifier l'unicité du prénom dans la famille ──
-    const { data: existingChild } = await adminClient
-      .from("profiles")
-      .select("user_id")
-      .eq("family_id", family.id)
-      .ilike("name", name.trim());
-
-    if (existingChild && existingChild.length > 0) {
-      return new Response(
-        JSON.stringify({ error: "name_already_taken" }),
-        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    // Comparaison exacte, comme lower(trim(name)) de get_child_login_email : ilike prendrait % et _ pour des jokers.
+    const prenom = name.trim().toLowerCase();
+    if ((existingMembers ?? []).some((m) => (m.name ?? "").trim().toLowerCase() === prenom)) {
+      return json({ error: "name_already_taken" }, 409);
     }
 
     // ── Étape 4 : Générer un email synthétique unique ──
@@ -111,10 +92,7 @@ export async function handleCreateChildAccount(req: Request, adminClient: Supaba
     });
 
     if (createError || !newUser.user) {
-      return new Response(
-        JSON.stringify({ error: createError?.message ?? "user_creation_failed" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return erreurInterne("create-child-account : création du compte", createError, "user_creation_failed");
     }
 
     // ── Étape 6 : Associer l'enfant à la famille ──
@@ -133,11 +111,8 @@ export async function handleCreateChildAccount(req: Request, adminClient: Supaba
     }
 
     if (!profileExists) {
-      await adminClient.auth.admin.deleteUser(newUser.user.id);
-      return new Response(
-        JSON.stringify({ error: "profile_not_created_by_trigger" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      await supprimerCompte(adminClient, newUser.user.id);
+      return json({ error: "profile_not_created_by_trigger" }, 500);
     }
 
     // Mise à jour via RPC SECURITY DEFINER avec statement_timeout étendu (60s)
@@ -149,24 +124,12 @@ export async function handleCreateChildAccount(req: Request, adminClient: Supaba
 
     if (profileError) {
       // Rollback : supprimer l'utilisateur créé pour éviter un compte orphelin
-      await adminClient.auth.admin.deleteUser(newUser.user.id);
-      return new Response(
-        JSON.stringify({
-          error: "profile_update_failed",
-          details: profileError.message,
-        }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      await supprimerCompte(adminClient, newUser.user.id);
+      return erreurInterne("create-child-account : rattachement au foyer", profileError, "profile_update_failed");
     }
 
-    return new Response(
-      JSON.stringify({ success: true, auth_email: syntheticEmail, family_name: family.name }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ success: true, auth_email: syntheticEmail, family_name: family.name });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: (err as Error).message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return erreurInterne("create-child-account : exception", err);
   }
 }
